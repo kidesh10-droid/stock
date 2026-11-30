@@ -994,7 +994,7 @@ async function rssGet(u){
   u=u+(u.indexOf('?')<0?'?':'&')+'_='+Math.floor(Date.now()/60000);
   var j=await jget('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(u),7000);
   if(j&&j.items&&j.items.length)return j.items.map(function(x){return {title:x.title,link:x.link,date:x.pubDate,source:''};});
-  var prox=['https://api.allorigins.win/raw?url=','https://corsproxy.io/?'];
+  var prox=['https://api.allorigins.win/raw?url=','https://corsproxy.io/?','https://api.codetabs.com/v1/proxy?quest='];
   for(var i=0;i<prox.length;i++){var t=await nfetch(prox[i]+encodeURIComponent(u),7000);if(t){var it=parseRss(t);if(it.length)return it;}}
   return [];}
 function ntr(){try{return JSON.parse(localStorage.getItem('stk_news_tr')||'{}');}catch(e){return {};}}
@@ -1008,7 +1008,7 @@ async function newsRefresh(){
   if(NEWS.busy&&Date.now()-(NEWS.bt||0)<45000)return;NEWS.busy=true;NEWS.bt=Date.now();NEWS.last=Date.now();newsPaint();
   try{
     var res=await Promise.all(NFEEDS.map(function(f){return rssGet(f.u).then(function(a){return a.map(function(x){x.feed=f.n;return x;});});}));
-    var seen={},all=[],now=Date.now();
+    NEWS.st=NFEEDS.map(function(f,i){return f.n+' '+res[i].length+'건';}).join(' · ');var seen={},all=[],now=Date.now();
     res.forEach(function(a){a.forEach(function(x){
       var title=String(x.title||'').replace(/\s+/g,' ').trim(),src=x.source||'',m=title.match(/^(.*) - ([^-]{2,40})$/);
       if(m){title=m[1];if(!src)src=m[2];}
@@ -1035,10 +1035,10 @@ function vNewsCard(){
   else h+=it.map(newsRow).join('')+'<div style="margin-top:8px"><a href="#news">뉴스 더 보기 →</a></div>';
   return h+'</div>';}
 function vNews(){
-  var f=S.nf||'중요',L=NEWS.items.filter(function(x){return f==='전체'||(f==='중요'?x.score>=4:NK_STK.test(x.title));}).slice(0,60);
+  var f=S.nf||'중요',L=NEWS.items.filter(function(x){return f==='전체'||(f==='중요'?x.score>=4:NK_STK.test(x.title));}).slice(0,60),fb=false;if(!L.length&&NEWS.items.length&&f==='중요'){L=NEWS.items.filter(function(x){return x.score>=0;}).slice(0,30);fb=true;}
   var h='<div class="card"><h2>금융·미국 뉴스 <span class="sub">'+(NEWS.t?new Date(NEWS.t).toLocaleTimeString('ko-KR')+' 기준 · '+esc(NEWS.src)+(NEWS.last&&NEWS.last-NEWS.t>60000&&!NEWS.busy?' (최근 갱신 실패, 이전 결과)':''):'불러오는 중…')+'</span></h2><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">'
    +['중요','내 관심','전체'].map(function(t){return '<button type="button" class="'+(t===f?'':'ghost')+'" data-nf="'+t+'">'+t+'</button>';}).join('')+'<button type="button" class="ghost" id="nRef">'+(NEWS.busy?'불러오는 중…':'새로고침')+'</button></div>';
-  h+=L.length?L.map(newsRow).join(''):'<p class="note">'+(NEWS.busy||!NEWS.t?'뉴스를 불러오는 중입니다.':'표시할 뉴스가 없습니다. 뉴스 서버 연결에 실패했을 수 있어요. 새로고침을 눌러 보세요.')+'</p>';
+  h+=(fb?'<p class="note">지금은 파산·규제·관세 같은 중요 이슈가 없어서, 일반 뉴스를 최신순으로 보여 드립니다.</p>':'')+(L.length?L.map(newsRow).join(''):'<p class="note">'+(NEWS.busy?'뉴스를 불러오는 중입니다.':(NEWS.t?'이 조건에 맞는 뉴스가 없습니다. 전체를 눌러 보세요.':'뉴스 서버 연결에 실패했습니다. 새로고침을 눌러 보세요. (뉴스 중계 서비스가 막혔거나 인터넷 연결 문제일 수 있어요.)'))+'</p>')+(NEWS.st?'<p class="sub">수집 상태: '+esc(NEWS.st)+'</p>':'');
   return h+'<p class="note">여러 뉴스 서비스(구글뉴스, CNBC)의 제목을 모아 키워드(파산, 금리, 관세, 급락 등)로 중요도를 매기고, 영어는 자동 번역합니다. 번역과 중요도는 자동이라 틀릴 수 있고 속보성 표시는 사실 확인이 아닙니다. 중요한 내용은 링크로 원문과 출처를 꼭 확인하세요.</p></div>';}
 function bindNews(){
   Array.prototype.forEach.call(document.querySelectorAll('[data-nf]'),function(b){b.onclick=function(){S.nf=b.getAttribute('data-nf');save();render();};});
