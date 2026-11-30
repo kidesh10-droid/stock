@@ -155,7 +155,7 @@ html{-webkit-text-size-adjust:100%}
 <script>
 (function(){
 'use strict';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['news','뉴스'],['cp','쿠팡'],['oh','주문'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
@@ -1045,6 +1045,156 @@ function bindNews(){
   var r=document.getElementById('nRef');if(r)r.onclick=function(){NEWS.last=0;newsRefresh();};
   if(Date.now()-(NEWS.last||0)>300000)newsRefresh();}
 function newsLoop(){var go=function(){if(document.visibilityState==='hidden'||S.set.live===false)return;if(Date.now()-(NEWS.last||0)>=290000)newsRefresh();};setInterval(go,30000);document.addEventListener('visibilitychange',go);window.addEventListener('focus',go);}
+/* ---------- 주문 통합관리 (order_hub 웹 방식, 브라우저 내장형) ---------- */
+var OH_FIELDS=[['order_no','주문번호',1],['item_no','상품주문번호'],['ordered_at','주문일시'],['product_name','상품명',1],['option_name','옵션'],['quantity','수량'],['price','결제금액'],['seller_code','판매자상품코드'],['buyer_name','주문자'],['receiver_name','받는분'],['receiver_phone','연락처'],['zipcode','우편번호'],['address','주소'],['memo','배송메모']];
+var OH_SYN={order_no:['주문번호','주문 번호','Order No'],item_no:['상품주문번호','상품주문 번호','주문상세번호'],ordered_at:['주문일시','주문일','결제일','결제일시','주문일자'],product_name:['상품명','등록상품명','노출상품명','품명'],option_name:['옵션','옵션명','옵션정보','옵션 정보'],quantity:['수량','구매수(수량)','구매수량','주문수량'],price:['결제금액','결제액','최종 상품별 총 주문금액','상품별 총 주문금액','주문금액','판매가'],seller_code:['판매자상품코드','판매자 상품코드','상품코드','판매자코드','SKU'],buyer_name:['주문자','주문자명','구매자','구매자명'],receiver_name:['수령인','수취인','수취인명','수취인이름','받는분','받는사람','수령자','수령인명'],receiver_phone:['수령인연락처','수취인연락처1','수취인전화번호','연락처','받는분연락처','수령인 연락처','수취인 연락처','휴대폰','핸드폰','수령자연락처'],zipcode:['우편번호','수취인우편번호'],address:['주소','통합배송지','수취인 주소','배송지','배송지주소','수령인주소','수취인주소'],memo:['배송메모','배송메세지','배송요청사항','배송 메모','배송요청','요청사항']};
+var OH_ST={NEW:'신규',CONFIRMED:'발주확인',SHIPPED:'발송완료',CANCELED:'취소'};
+var OH_ABLY={order_no:'주문번호',item_no:'상품주문번호',ordered_at:'주문일시',product_name:'상품명',option_name:'옵션',quantity:'수량',price:'결제금액',receiver_name:'수령인',receiver_phone:'수령인연락처',zipcode:'우편번호',address:'주소',memo:'배송메모'};
+var OH_VIEWS=[['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정']];
+var OH_MSG={};
+function ohInit(){var o=S.oh=S.oh||{};o.orders=o.orders||[];o.sku=o.sku||[];o.logs=o.logs||[];o.next=o.next||1;o.view=o.view||'dash';o.mode=o.mode||'local';o.url=o.url||'';o.courier=o.courier||'CJ대한통운';o.f=o.f||{status:'NEW',ch:'',q:'',from:'',to:''};
+  o.chs=o.chs||[{code:'ably',name:'에이블리',cols:Object.assign({},OH_ABLY),hr:1,on:true},{code:'smartstore',name:'스마트스토어(엑셀)',cols:{},hr:1,on:true},{code:'coupang',name:'쿠팡(엑셀)',cols:{},hr:1,on:true}];return o;}
+function ohCh(code){var c=ohInit().chs.filter(function(x){return x.code===code;})[0];return c?c.name:code;}
+function ohDate(v){if(v==null||v==='')return '';var s=String(v).trim();if(/^\d{5}(\.\d+)?$/.test(s)&&+s>20000&&+s<80000){return new Date(Math.round((+s-25569)*86400000)).toISOString().slice(0,19);}
+  s=s.replace(/\./g,'-').replace(/\//g,'-');var m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);if(!m)return s;var z=function(x){return ('0'+x).slice(-2);};return m[1]+'-'+z(m[2])+'-'+z(m[3])+(m[4]?'T'+z(m[4])+':'+m[5]+':'+z(m[6]||'00'):'');}
+/* --- 파일 읽기: xlsx(브라우저 내장 압축해제) / csv --- */
+function ohXmlDec(s){return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,function(_,d){return String.fromCharCode(+d);}).replace(/&amp;/g,'&');}
+async function ohInflate(u8){var ds=new DecompressionStream('deflate-raw'),w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer());}
+function ohEntries(buf){var u=new Uint8Array(buf),dv=new DataView(buf),n=u.length,e=-1;for(var i=n-22;i>=Math.max(0,n-66000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0)throw new Error('xlsx 파일이 아닙니다 (.xlsx 또는 .csv 로 올려 주세요)');var cnt=dv.getUint16(e+10,true),off=dv.getUint32(e+16,true),out={},td=new TextDecoder();
+  for(var k=0;k<cnt;k++){var m=dv.getUint16(off+10,true),cs=dv.getUint32(off+20,true),nl=dv.getUint16(off+28,true),xl=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true),lo=dv.getUint32(off+42,true),name=td.decode(u.subarray(off+46,off+46+nl));
+    var s0=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);out[name]={m:m,d:u.subarray(s0,s0+cs)};off+=46+nl+xl+cl;}return out;}
+async function ohEntText(ent,name){var x=ent[name];if(!x)return '';var d=x.m===8?await ohInflate(x.d):x.d;return new TextDecoder().decode(d);}
+function ohColIdx(ref){var m=/^([A-Z]+)/.exec(ref),n=0;if(!m)return 0;for(var i=0;i<m[1].length;i++)n=n*26+m[1].charCodeAt(i)-64;return n-1;}
+async function ohReadXlsx(buf){var ent=ohEntries(buf),wb=await ohEntText(ent,'xl/workbook.xml'),rel=await ohEntText(ent,'xl/_rels/workbook.xml.rels'),path='xl/worksheets/sheet1.xml';
+  var sm=/<sheet\b[^>]*?r:id="([^"]+)"/.exec(wb);if(sm){var rm=new RegExp('<Relationship\\b[^>]*?Id="'+sm[1]+'"[^>]*?>').exec(rel);if(rm){var tg=/Target="([^"]+)"/.exec(rm[0]);if(tg)path=tg[1].charAt(0)==='/'?tg[1].slice(1):'xl/'+tg[1].replace(/^\.\//,'');}}
+  if(!ent[path]){var ks=Object.keys(ent).filter(function(k){return /^xl\/worksheets\/sheet\d+\.xml$/.test(k);}).sort();path=ks[0];}
+  if(!path)throw new Error('시트를 찾지 못했습니다');
+  var ss=[],sx=(await ohEntText(ent,'xl/sharedStrings.xml')).replace(/<rPh\b[\s\S]*?<\/rPh>/g,'');sx.replace(/<si\b[^>]*>([\s\S]*?)<\/si>/g,function(_,b){var t='';b.replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g,function(_,v){t+=ohXmlDec(v);return '';});ss.push(t);return '';});
+  var sh=await ohEntText(ent,path),rows=[];
+  sh.replace(/<row\b[^>]*>([\s\S]*?)<\/row>/g,function(_,rb){var r=[];rb.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g,function(_,at,body){var ref=/\br="([A-Z]+\d+)"/.exec(at),t=/\bt="([^"]+)"/.exec(at),ci=ref?ohColIdx(ref[1]):r.length,val='';
+      if(body){if(t&&t[1]==='inlineStr'){body.replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g,function(_,v){val+=ohXmlDec(v);return '';});}else{var v=/<v>([\s\S]*?)<\/v>/.exec(body);if(v){val=ohXmlDec(v[1]);if(t&&t[1]==='s')val=ss[+val]||'';else if(t&&t[1]==='b')val=val==='1'?'TRUE':'FALSE';}}}
+      r[ci]=val;return '';});rows.push(r);return '';});
+  return rows;}
+function ohCsv(txt){var rows=[],r=[],f='',q=false;txt=txt.replace(/^﻿/,'');for(var i=0;i<txt.length;i++){var c=txt[i];if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}else if(c==='"')q=true;else if(c===','){r.push(f);f='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;r.push(f);f='';rows.push(r);r=[];}else f+=c;}
+  if(f!==''||r.length){r.push(f);rows.push(r);}return rows;}
+async function ohReadFile(file){var buf=await file.arrayBuffer(),u=new Uint8Array(buf);
+  if(u[0]===0x50&&u[1]===0x4B)return ohReadXlsx(buf);
+  var txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch(e){txt=new TextDecoder('euc-kr').decode(buf);}return ohCsv(txt);}
+/* --- 엑셀 만들기 (압축 없는 xlsx) --- */
+function ohCrc(u){var t=ohCrc.t;if(!t){t=ohCrc.t=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}}var c2=0xFFFFFFFF;for(var i=0;i<u.length;i++)c2=t[(c2^u[i])&255]^(c2>>>8);return (c2^0xFFFFFFFF)>>>0;}
+function ohZip(files){var enc=new TextEncoder(),parts=[],cd=[],off=0;
+  files.forEach(function(f){var nm=enc.encode(f.n),crc=ohCrc(f.d),h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,f.d.length,true);h.setUint32(22,f.d.length,true);h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.d);var c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,f.d.length,true);c.setUint32(24,f.d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cd.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+f.d.length;});
+  var cdl=0;cd.forEach(function(x){cdl+=x.length;});var e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdl,true);e.setUint32(16,off,true);
+  return new Blob(parts.concat(cd,[new Uint8Array(e.buffer)]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}
+function ohColName(i){var s='';i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+function ohXlsx(rows){var enc=new TextEncoder(),x=function(s){return String(s==null?'':s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
+  var sh='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>';
+  rows.forEach(function(r,ri){sh+='<row r="'+(ri+1)+'">';r.forEach(function(v,ci){sh+='<c r="'+ohColName(ci)+(ri+1)+'" t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>';});sh+='</row>';});sh+='</sheetData></worksheet>';
+  var H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return ohZip([{n:'[Content_Types].xml',d:enc.encode(H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>')},
+    {n:'_rels/.rels',d:enc.encode(H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')},
+    {n:'xl/workbook.xml',d:enc.encode(H+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="주문" sheetId="1" r:id="rId1"/></sheets></workbook>')},
+    {n:'xl/_rels/workbook.xml.rels',d:enc.encode(H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')},
+    {n:'xl/worksheets/sheet1.xml',d:enc.encode(sh)}]);}
+function ohDl(name,blob){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},800);}
+var OH_COLS=[['판매처','ch'],['주문번호','no'],['주문일시','at'],['받는분','rcv'],['연락처','phone'],['우편번호','zip'],['주소','addr'],['상품명','name'],['옵션','opt'],['수량','qty'],['금액','price'],['내상품코드','sku'],['배송메모','memo'],['상태','st'],['택배사','courier'],['송장번호','inv']];
+function ohExport(list,fname){var rows=[OH_COLS.map(function(c){return c[0];})];list.forEach(function(o){rows.push(OH_COLS.map(function(c){var v=o[c[1]];if(c[1]==='ch')v=ohCh(v);else if(c[1]==='st')v=OH_ST[v]||v;else if(c[1]==='at')v=String(v||'').replace('T',' ');return v==null?'':v;}));});ohDl(fname+'.xlsx',ohXlsx(rows));}
+/* --- 수집 (엑셀 → 주문) --- */
+function ohParse(rows,ch){var all=[];Object.keys(OH_SYN).forEach(function(k){all=all.concat(OH_SYN[k]);});var best=-1,bi=0;
+  for(var i=0;i<Math.min(rows.length,10);i++){var n=0;(rows[i]||[]).forEach(function(h){if(all.indexOf(String(h==null?'':h).trim())>=0)n++;});if(n>best){best=n;bi=i;}}
+  if(best<2)bi=Math.max(0,(ch.hr||1)-1);
+  var hd=(rows[bi]||[]).map(function(h){return String(h==null?'':h).trim();}),ix={};hd.forEach(function(h,i){if(h&&ix[h]==null)ix[h]=i;});
+  var col={};OH_FIELDS.forEach(function(f){var k=f[0],c=null,m=(ch.cols||{})[k];if(m&&ix[m]!=null)c=ix[m];else{var s=OH_SYN[k]||[];for(var j=0;j<s.length;j++)if(ix[s[j]]!=null){c=ix[s[j]];break;}}col[k]=c;});
+  var miss=OH_FIELDS.filter(function(f){return f[2]&&col[f[0]]==null;}).map(function(f){return f[1];});
+  if(miss.length)throw new Error('엑셀에서 못 찾은 열: '+miss.join(', ')+' · 파일의 머리글: '+hd.filter(Boolean).slice(0,15).join(', ')+' → [판매처 설정]에서 열 이름을 맞춰 주세요');
+  var get=function(r,k,d){var c=col[k];if(c==null)return d==null?'':d;var v=r[c];return v==null||v===''?(d==null?'':d):String(v).trim();},out=[];
+  rows.slice(bi+1).forEach(function(r){if(!r||!r.some(function(v){return v!=null&&v!=='';}))return;var no=get(r,'order_no');if(!no)return;
+    var nm=get(r,'product_name'),op=get(r,'option_name'),it=get(r,'item_no')||(no+'|'+nm+'|'+op);
+    out.push({ch:ch.code,no:no,item:it,at:ohDate(get(r,'ordered_at')),name:nm,opt:op,qty:Math.max(1,Math.round(num(get(r,'quantity','1')))),price:Math.round(num(get(r,'price','0'))),code:get(r,'seller_code'),buyer:get(r,'buyer_name'),rcv:get(r,'receiver_name'),phone:get(r,'receiver_phone'),zip:get(r,'zipcode'),addr:get(r,'address'),memo:get(r,'memo')});});
+  return out;}
+function ohSkuOf(o,ch,nm,op){var m=o.sku.filter(function(s){return s.ch===ch&&s.name===nm&&s.opt===op;})[0];return m?m.code:'';}
+function ohAdd(list,chCode,by){var o=ohInit(),seen={};o.orders.forEach(function(x){seen[x.ch+'\u0001'+x.item]=1;});var ins=0;
+  list.forEach(function(x){var k=x.ch+'\u0001'+x.item;if(seen[k])return;seen[k]=1;x.id=o.next++;x.sku=ohSkuOf(o,x.ch,x.name,x.opt);x.st='NEW';x.courier='';x.inv='';x.by='';x.col=new Date().toISOString().slice(0,19);o.orders.push(x);ins++;});
+  o.logs.unshift({at:new Date().toISOString().slice(0,19).replace('T',' '),ch:chCode,fetched:list.length,ins:ins,err:'',by:by||'나'});o.logs=o.logs.slice(0,200);return ins;}
+function ohFiltered(){var f=ohInit().f,q=(f.q||'').toLowerCase();return ohInit().orders.filter(function(x){if(f.status&&x.st!==f.status)return false;if(f.ch&&x.ch!==f.ch)return false;var d=String(x.at||'').slice(0,10);if(f.from&&(!d||d<f.from))return false;if(f.to&&(!d||d>f.to))return false;
+  if(q&&[x.no,x.name,x.opt,x.rcv,x.buyer,x.phone,x.sku].join(' ').toLowerCase().indexOf(q)<0)return false;return true;}).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});}
+/* --- 화면 --- */
+function ohKpi(l,v){return '<div class="card" style="margin:0;padding:12px"><div class="sub">'+l+'</div><div class="num" style="font-size:22px;font-weight:700;margin-top:4px">'+v+'</div></div>';}
+function vOh(){var o=ohInit();
+  var h='<div class="card"><h2>주문 통합관리 <span class="sub">이셀러스·사방넷 같은 주문 수집</span></h2><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">'
+   +'<button type="button" id="ohM1" class="'+(o.mode==='local'?'':'ghost')+'">내장형 (이 대시보드에 저장)</button><button type="button" id="ohM2" class="'+(o.mode==='server'?'':'ghost')+'">서버 연결형 (order_hub 웹)</button></div>';
+  if(o.mode==='server')return h+vOhServer()+'</div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">'+OH_VIEWS.map(function(v){return '<button type="button" data-ohv="'+v[0]+'" class="'+(o.view===v[0]?'':'ghost')+'">'+v[1]+'</button>';}).join('')+'</div></div>';
+  var fn={dash:ohDash,orders:ohOrders,collect:ohCollect,inv:ohInv,sku:ohSku,logs:ohLogs,chs:ohChs}[o.view]||ohDash;return h+fn();}
+function vOhServer(){var o=ohInit(),u=o.url||'',ok=/^https:\/\/|^http:\/\/localhost/.test(u);
+  var h='<p class="note">올려주신 <b>order_hub</b>(서버 + 로그인 + DB)를 서버에 올린 뒤 주소를 넣으면, 그 웹 화면이 이 탭 안에 그대로 열립니다. 마켓 API 수집·송장 전송은 이 방식이 맞습니다.</p>'
+   +'<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><input id="ohUrl" placeholder="https://order.내도메인.co.kr" value="'+esc(u)+'" style="min-width:260px;flex:1"><button type="button" id="ohUrlSave">저장</button>'+(ok?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"><button type="button" class="ghost">새 창으로 열기</button></a>':'')+'</div>';
+  if(u&&!ok)h+='<p class="sub err" style="margin-top:6px">https:// 로 시작하는 주소만 쓸 수 있습니다.</p>';
+  if(ok)h+='<iframe id="ohFrame" src="'+esc(u)+'" title="order_hub" referrerpolicy="no-referrer" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-downloads" style="width:100%;height:78vh;border:1px solid var(--line,#e5e7ee);border-radius:8px;margin-top:10px;background:#fff"></iframe><p class="note">화면이 비어 있거나 로그인이 계속 풀리면 [새 창으로 열기]를 쓰세요. 서버를 이 대시보드 안에서 열려면 서버 설정에 EMBED_ORIGINS 가 필요합니다 (수정본 order_hub 참고).</p>';
+  else h+='<p class="note" style="margin-top:10px">아직 서버 주소가 없습니다. 서버가 없다면 위의 [내장형]으로 먼저 쓰세요. 엑셀 수집·주문관리·송장·상품매칭은 서버 없이 됩니다.</p>';
+  return h;}
+function ohDash(){var o=ohInit(),td=today(),L=o.orders,c={NEW:0,CONFIRMED:0,SHIPPED:0,CANCELED:0},tN=0,tA=0,by={},wk={};
+  L.forEach(function(x){c[x.st]=(c[x.st]||0)+1;var d=String(x.at||'').slice(0,10);if(d===td&&x.st!=='CANCELED'){tN++;tA+=x.price;by[x.ch]=by[x.ch]||{n:0,a:0};by[x.ch].n++;by[x.ch].a+=x.price;}if(d)wk[d]=(wk[d]||0)+1;});
+  var days=[];for(var i=0;i<7;i++){var dt=new Date();dt.setDate(dt.getDate()-i);days.push(dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+('0'+dt.getDate()).slice(-2));}
+  return '<div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">'+ohKpi('오늘 주문',tN+'건')+ohKpi('오늘 매출',won(tA)+'원')+ohKpi('신규(미처리)',(c.NEW||0)+'건')+ohKpi('발주확인(출고대기)',(c.CONFIRMED||0)+'건')+ohKpi('발송완료',(c.SHIPPED||0)+'건')+'</div></div>'
+   +'<div class="grid2"><div class="card"><h2>오늘 판매처별</h2><table style="min-width:0"><thead><tr><th>판매처</th><th>건수</th><th>금액</th></tr></thead><tbody>'+(Object.keys(by).map(function(k){return '<tr><td>'+esc(ohCh(k))+'</td><td class="num">'+by[k].n+'</td><td class="num">'+won(by[k].a)+'</td></tr>';}).join('')||'<tr><td colspan="3" class="sub">오늘 주문 없음</td></tr>')+'</tbody></table></div>'
+   +'<div class="card"><h2>최근 7일</h2><table style="min-width:0"><thead><tr><th>날짜</th><th>건수</th></tr></thead><tbody>'+days.map(function(d){return '<tr><td>'+d+'</td><td class="num">'+(wk[d]||0)+'</td></tr>';}).join('')+'</tbody></table></div></div>'
+   +(L.length?'':'<div class="card"><p class="note" style="margin:0">아직 주문이 없습니다. [주문수집]에서 판매자센터 엑셀을 올리거나 샘플을 넣어 보세요.</p></div>');}
+function ohOrders(){var o=ohInit(),f=o.f,L=ohFiltered(),show=L.slice(0,300);
+  var h='<div class="card"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select id="ohfS"><option value="">전체 상태</option>'+Object.keys(OH_ST).map(function(k){return '<option value="'+k+'"'+(f.status===k?' selected':'')+'>'+OH_ST[k]+'</option>';}).join('')+'</select>'
+   +'<select id="ohfC"><option value="">전체 판매처</option>'+o.chs.map(function(c){return '<option value="'+esc(c.code)+'"'+(f.ch===c.code?' selected':'')+'>'+esc(c.name)+'</option>';}).join('')+'</select>'
+   +'<input type="date" id="ohfF" value="'+esc(f.from)+'"> ~ <input type="date" id="ohfT" value="'+esc(f.to)+'"><input id="ohfQ" placeholder="주문번호·이름·상품·전화" value="'+esc(f.q)+'" style="width:190px"><button type="button" id="ohfGo">조회</button></div>'
+   +'<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><button type="button" class="ghost" data-ohb="CONFIRMED">선택 발주확인</button><button type="button" class="ghost" data-ohb="CANCELED">선택 취소처리</button><button type="button" class="ghost" data-ohb="NEW">신규로 되돌리기</button><button type="button" class="ghost" id="ohExp">조회결과 엑셀</button><span class="sub">'+L.length+'건'+(L.length>300?' (300건만 표시, 조건을 좁혀 주세요)':'')+'</span></div>'
+   +'<div style="overflow:auto;max-height:62vh;margin-top:8px"><table style="min-width:1300px"><thead><tr><th><input type="checkbox" id="ohAll"></th><th>판매처</th><th>주문일시</th><th>주문번호</th><th>상품명</th><th>옵션</th><th>수량</th><th>금액</th><th>내상품코드</th><th>받는분</th><th>연락처</th><th>주소</th><th>메모</th><th>상태</th><th>송장</th></tr></thead><tbody>'
+   +show.map(function(x){return '<tr><td><input type="checkbox" class="ohSel" value="'+x.id+'"></td><td><span class="pill">'+esc(ohCh(x.ch))+'</span></td><td>'+esc(String(x.at||'').replace('T',' '))+'</td><td>'+esc(x.no)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.opt)+'</td><td class="num">'+x.qty+'</td><td class="num">'+won(x.price)+'</td><td>'+esc(x.sku)+'</td><td>'+esc(x.rcv)+'</td><td>'+esc(x.phone)+'</td><td>'+esc(x.addr)+'</td><td>'+esc(x.memo)+'</td>'
+     +'<td><span class="pill'+(x.st==='CANCELED'?' bad':x.st==='NEW'?' warn':'')+'">'+(OH_ST[x.st]||x.st)+'</span></td><td>'+(x.inv?esc(x.courier+' '+x.inv):'<input class="ohIv" data-id="'+x.id+'" placeholder="송장번호" style="width:120px">')+'</td></tr>';}).join('')
+   +'</tbody></table></div></div>';return h;}
+function ohCollect(){var o=ohInit(),on=o.chs.filter(function(c){return c.on;});
+  return '<div class="card"><h2>엑셀 업로드 수집 <span class="sub">판매자센터에서 받은 주문 엑셀(.xlsx) 또는 .csv</span></h2><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select id="ohUpC">'+on.map(function(c){return '<option value="'+esc(c.code)+'">'+esc(c.name)+'</option>';}).join('')+'</select><input type="file" id="ohUpF" accept=".xlsx,.csv"><button type="button" id="ohUpGo">업로드</button><button type="button" class="ghost" id="ohSample">샘플 주문 3건 넣기</button></div>'
+   +'<p class="note" id="ohRes">'+esc(OH_MSG.up||'')+'</p><p class="note">열 이름은 자동으로 찾습니다(주문번호·상품명·수령인·주소 등). 못 찾는 열이 있으면 [판매처 설정]에서 맞추세요. 같은 상품주문번호는 중복으로 보고 새로 넣지 않습니다.</p>'
+   +'<p class="note"><b>API 자동 수집</b>(스마트스토어·쿠팡·11번가 등)은 키 보관과 서명이 필요해 [서버 연결형]에서 합니다.</p></div>';}
+function ohInv(){return '<div class="card"><h2>1. 택배 출력용 엑셀 받기</h2><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" id="ohXc">발주확인 주문 엑셀</button><button type="button" class="ghost" id="ohXn">신규 주문 엑셀</button></div><p class="note">택배사 프로그램(CJ대한통운 등)에 올려 송장을 출력하세요.</p></div>'
+   +'<div class="card"><h2>2. 송장번호 일괄 등록</h2><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><input id="ohCour" value="'+esc(ohInit().courier)+'" style="width:130px" aria-label="기본 택배사"><input type="file" id="ohIvF" accept=".xlsx,.csv"><button type="button" id="ohIvGo">업로드</button></div><p class="note" id="ohIvRes">'+esc(OH_MSG.iv||'')+'</p><p class="note">첫 줄에 <b>주문번호</b>, <b>송장번호</b> 열이 필요합니다. <b>택배사</b> 열이 없으면 왼쪽 입력칸의 택배사로 등록하고, 상태는 \'발송완료\'로 바뀝니다. 마켓으로의 송장 전송은 서버 연결형에서 합니다.</p></div>';}
+function ohSku(){var o=ohInit(),un={},h;o.orders.forEach(function(x){if(x.sku)return;var k=x.ch+'\u0001'+x.name+'\u0001'+x.opt;un[k]=un[k]||{ch:x.ch,name:x.name,opt:x.opt,n:0};un[k].n++;});var U=Object.keys(un).map(function(k){return un[k];});
+  return '<div class="card"><h2>매칭 안 된 상품</h2><p class="note" style="margin:0 0 8px">마켓 상품명·옵션을 내 상품코드에 연결하면 이후 주문에도 자동으로 붙습니다.</p><div style="overflow:auto;max-height:50vh"><table style="min-width:640px"><thead><tr><th>판매처</th><th>상품명</th><th>옵션</th><th>주문수</th><th>내 상품코드</th><th></th></tr></thead><tbody>'
+   +(U.map(function(r,i){return '<tr><td>'+esc(ohCh(r.ch))+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.opt)+'</td><td class="num">'+r.n+'</td><td><input id="ohSk'+i+'" placeholder="예: KN-001-IV" style="width:130px"></td><td><button type="button" class="ghost" data-ohsk="'+i+'">저장</button></td></tr>';}).join('')||'<tr><td colspan="6" class="sub">모두 매칭됨</td></tr>')+'</tbody></table></div></div>'
+   +'<div class="card"><h2>매칭 목록</h2><div style="overflow:auto;max-height:40vh"><table style="min-width:560px"><thead><tr><th>판매처</th><th>상품명</th><th>옵션</th><th>내 상품코드</th></tr></thead><tbody>'+(o.sku.map(function(r){return '<tr><td>'+esc(ohCh(r.ch))+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.opt)+'</td><td>'+esc(r.code)+'</td></tr>';}).join('')||'<tr><td colspan="4" class="sub">없음</td></tr>')+'</tbody></table></div></div>';}
+function ohLogs(){return '<div class="card"><div style="overflow:auto;max-height:62vh"><table style="min-width:620px"><thead><tr><th>일시</th><th>판매처</th><th>가져온 건</th><th>신규</th><th>오류</th></tr></thead><tbody>'+(ohInit().logs.map(function(r){return '<tr><td>'+esc(r.at)+'</td><td>'+esc(ohCh(r.ch))+'</td><td class="num">'+r.fetched+'</td><td class="num">'+r.ins+'</td><td class="sub err">'+esc(r.err)+'</td></tr>';}).join('')||'<tr><td colspan="5" class="sub">기록 없음</td></tr>')+'</tbody></table></div></div>';}
+function ohChs(){var o=ohInit();return '<div class="grid2">'+o.chs.map(function(c,i){return '<div class="card"><h2>'+esc(c.name)+' <span class="pill">엑셀</span></h2><label class="fld"><span><input type="checkbox" id="ohOn'+i+'"'+(c.on?' checked':'')+'> 사용</span></label><label class="fld"><span>이름</span><input id="ohNm'+i+'" value="'+esc(c.name)+'"></label><label class="fld"><span>머리글 줄 번호 (자동으로 못 찾을 때만)</span><input id="ohHr'+i+'" type="number" min="1" value="'+(c.hr||1)+'"></label>'
+   +'<label class="fld"><span>열 매핑 (비워 두면 자동 인식) · 항목: 엑셀 머리글</span><textarea id="ohCl'+i+'" rows="6" style="font:12px monospace;width:100%">'+esc(Object.keys(c.cols||{}).map(function(k){return k+': '+c.cols[k];}).join('\n'))+'</textarea></label><p class="sub">항목: '+OH_FIELDS.map(function(f){return f[0]+'='+f[1];}).join(', ')+'</p>'
+   +'<div class="row" style="gap:6px"><button type="button" data-ohcs="'+i+'">저장</button><button type="button" class="ghost" data-ohcd="'+i+'">삭제</button></div></div>';}).join('')+'</div>'
+   +'<div class="card"><h2>엑셀 판매처 추가</h2><div class="row" style="gap:6px;flex-wrap:wrap"><input id="ohNc" placeholder="코드 (예: zigzag)"><input id="ohNn" placeholder="이름 (예: 지그재그)"><button type="button" id="ohNa">추가</button></div></div>';}
+function bindOh(){var o=ohInit(),$=function(i){return document.getElementById(i);},on=function(i,f){var e=$(i);if(e)e.onclick=f;},re=function(){save();render();};
+  on('ohM1',function(){o.mode='local';re();});on('ohM2',function(){o.mode='server';re();});
+  on('ohUrlSave',function(){o.url=($('ohUrl').value||'').trim();re();});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ohv]'),function(b){b.onclick=function(){o.view=b.getAttribute('data-ohv');re();};});
+  on('ohfGo',function(){o.f={status:$('ohfS').value,ch:$('ohfC').value,from:$('ohfF').value,to:$('ohfT').value,q:$('ohfQ').value.trim()};re();});
+  var q=$('ohfQ');if(q)q.onkeydown=function(e){if(e.key==='Enter')$('ohfGo').onclick();};
+  var all=$('ohAll');if(all)all.onclick=function(){Array.prototype.forEach.call(document.querySelectorAll('.ohSel'),function(c){c.checked=all.checked;});};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ohb]'),function(b){b.onclick=function(){var st=b.getAttribute('data-ohb'),ids=Array.prototype.map.call(document.querySelectorAll('.ohSel:checked'),function(c){return +c.value;});if(!ids.length){alert('주문을 선택하세요');return;}
+    if(st==='CANCELED'&&!confirm(ids.length+'건을 취소 처리할까요?'))return;o.orders.forEach(function(x){if(ids.indexOf(x.id)>=0)x.st=st;});re();};});
+  Array.prototype.forEach.call(document.querySelectorAll('.ohIv'),function(i){i.onchange=function(){var v=i.value.trim();if(!v)return;var id=+i.getAttribute('data-id');o.orders.forEach(function(x){if(x.id===id){x.inv=v;x.courier=o.courier;x.st='SHIPPED';}});re();};});
+  on('ohExp',function(){ohExport(ohFiltered(),'주문_'+today());});
+  on('ohXc',function(){ohExport(o.orders.filter(function(x){return x.st==='CONFIRMED';}),'발주확인주문_'+today());});
+  on('ohXn',function(){ohExport(o.orders.filter(function(x){return x.st==='NEW';}),'신규주문_'+today());});
+  on('ohSample',function(){var t=new Date().toISOString().slice(0,10),L=[['A1001','롱 니트 가디건','아이보리 / F',1,39000,'김민지','010-1111-2222','06236','서울 강남구 테헤란로 1','문 앞에 놓아주세요'],['A1002','와이드 슬랙스','블랙 / M',2,58000,'박서준','010-3333-4444','04524','서울 중구 세종대로 2',''],['A1003','롱 니트 가디건','베이지 / F',1,39000,'이하은','010-5555-6666','13529','경기 성남시 분당구 판교로 3','부재 시 경비실']].map(function(r){return {ch:'ably',no:r[0],item:r[0],at:t+'T10:00:00',name:r[1],opt:r[2],qty:r[3],price:r[4],code:'',buyer:r[5],rcv:r[5],phone:r[6],zip:r[7],addr:r[8],memo:r[9]};});
+    var n=ohAdd(L,'ably','샘플');OH_MSG.up='✅ 샘플 '+n+'건을 넣었습니다 (이미 있으면 건너뜀)';re();});
+  on('ohUpGo',async function(){var f=$('ohUpF').files[0],code=$('ohUpC').value,ch=o.chs.filter(function(c){return c.code===code;})[0];if(!f||!ch){alert('판매처와 파일을 선택하세요');return;}
+    try{var rows=await ohReadFile(f),L=ohParse(rows,ch),n=ohAdd(L,code,'나');OH_MSG.up='✅ '+ch.name+': '+L.length+'건 중 신규 '+n+'건';}catch(e){OH_MSG.up='❌ '+(e&&e.message||e);o.logs.unshift({at:new Date().toISOString().slice(0,19).replace('T',' '),ch:code,fetched:0,ins:0,err:String(e&&e.message||e).slice(0,200),by:'나'});}re();});
+  on('ohIvGo',async function(){var f=$('ohIvF').files[0];if(!f){alert('파일을 선택하세요');return;}o.courier=($('ohCour').value||'').trim()||'CJ대한통운';
+    try{var rows=await ohReadFile(f),hi=-1,hd;for(var i=0;i<Math.min(rows.length,10);i++){var h=(rows[i]||[]).map(function(x){return String(x==null?'':x).trim();});if(h.indexOf('주문번호')>=0&&(h.indexOf('송장번호')>=0||h.indexOf('운송장번호')>=0)){hi=i;hd=h;break;}}
+      if(hi<0)throw new Error('첫 줄에 주문번호, 송장번호 열이 필요합니다');var a=hd.indexOf('주문번호'),b=hd.indexOf('송장번호')>=0?hd.indexOf('송장번호'):hd.indexOf('운송장번호'),c=hd.indexOf('택배사'),up=0,nf=0;
+      rows.slice(hi+1).forEach(function(r){var no=String(r[a]==null?'':r[a]).trim(),iv=String(r[b]==null?'':r[b]).trim();if(!no||!iv)return;var m=o.orders.filter(function(x){return x.no===no;});if(!m.length){nf++;return;}m.forEach(function(x){x.inv=iv;x.courier=(c>=0&&r[c])?String(r[c]).trim():o.courier;x.st='SHIPPED';up++;});});
+      OH_MSG.iv='✅ '+up+'건 등록'+(nf?', 주문번호 못 찾음 '+nf+'건':'');}catch(e){OH_MSG.iv='❌ '+(e&&e.message||e);}re();});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ohsk]'),function(b){b.onclick=function(){var i=+b.getAttribute('data-ohsk'),v=($('ohSk'+i).value||'').trim();if(!v)return;var un={},U=[];o.orders.forEach(function(x){if(x.sku)return;var k=x.ch+'\u0001'+x.name+'\u0001'+x.opt;if(!un[k]){un[k]=1;U.push({ch:x.ch,name:x.name,opt:x.opt});}});var r=U[i];if(!r)return;
+    o.sku.push({ch:r.ch,name:r.name,opt:r.opt,code:v});o.orders.forEach(function(x){if(x.ch===r.ch&&x.name===r.name&&x.opt===r.opt)x.sku=v;});re();};});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ohcs]'),function(b){b.onclick=function(){var i=+b.getAttribute('data-ohcs'),c=o.chs[i];c.on=$('ohOn'+i).checked;c.name=($('ohNm'+i).value||'').trim()||c.name;c.hr=Math.max(1,+$('ohHr'+i).value||1);var cols={};$('ohCl'+i).value.split('\n').forEach(function(l){var p=l.split(':');if(p.length>=2&&p[0].trim()&&p.slice(1).join(':').trim())cols[p[0].trim()]=p.slice(1).join(':').trim();});c.cols=cols;re();};});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ohcd]'),function(b){b.onclick=function(){var i=+b.getAttribute('data-ohcd'),c=o.chs[i];if(o.orders.some(function(x){return x.ch===c.code;})){alert('이 판매처의 주문이 있어 삭제할 수 없습니다. [사용]을 끄세요.');return;}if(!confirm(c.name+' 판매처를 삭제할까요?'))return;o.chs.splice(i,1);re();};});
+  on('ohNa',function(){var c=($('ohNc').value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,''),n=($('ohNn').value||'').trim();if(!c||!n){alert('영문 코드와 이름을 입력하세요');return;}if(o.chs.some(function(x){return x.code===c;})){alert('이미 있는 코드입니다');return;}o.chs.push({code:c,name:n,cols:{},hr:1,on:true});re();});}
+
 function render(){
   var nav=document.getElementById('monthNav');
   var as=['전체'].concat(accts());
@@ -1057,7 +1207,7 @@ function render(){
   liveNote();
   var t=document.getElementById('tabs');t.innerHTML='';
   TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
-  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,cp:vCp,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
+  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
   if(tab==='set')document.getElementById('backup').value=JSON.stringify(S);
@@ -1099,6 +1249,7 @@ function bind(){
   if(tab==='dash'){var r2=document.getElementById('nRef2');if(r2)r2.onclick=function(){NEWS.last=0;newsRefresh();};bindP30();bindDip();if(Date.now()-(NEWS.last||0)>300000)newsRefresh();}
   if(tab==='news')bindNews();
   if(tab==='cp')bindCp();
+  if(tab==='oh')bindOh();
   if(tab==='watch')bindWatch();
   if(tab==='rl')bindRl();
   if(tab==='notes')bindJournal();
