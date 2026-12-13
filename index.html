@@ -155,6 +155,7 @@ html{-webkit-text-size-adjust:100%}
 <script>
 (function(){
 'use strict';
+var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
 var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['news','뉴스'],['cp','쿠팡'],['oh','주문'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
@@ -1052,7 +1053,7 @@ var OH_ST={NEW:'신규',CONFIRMED:'발주확인',SHIPPED:'발송완료',CANCELED
 var OH_ABLY={order_no:'주문번호',item_no:'상품주문번호',ordered_at:'주문일시',product_name:'상품명',option_name:'옵션',quantity:'수량',price:'결제금액',receiver_name:'수령인',receiver_phone:'수령인연락처',zipcode:'우편번호',address:'주소',memo:'배송메모'};
 var OH_VIEWS=[['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정']];
 var OH_MSG={};
-function ohInit(){var o=S.oh=S.oh||{};o.orders=o.orders||[];o.sku=o.sku||[];o.logs=o.logs||[];o.next=o.next||1;o.view=o.view||'dash';o.mode=o.mode||'hub';o.sites=o.sites||[{name:'쿠팡 주문수집',url:o.url||'',memo:'하루 2회 자동 수집(07:00·19:00) · 송장 전송'}];o.url=o.url||'';o.courier=o.courier||'CJ대한통운';o.f=o.f||{status:'NEW',ch:'',q:'',from:'',to:''};
+function ohInit(){var o=S.oh=S.oh||{};o.orders=o.orders||[];o.sku=o.sku||[];o.logs=o.logs||[];o.next=o.next||1;o.view=o.view||'dash';if(!o.v3){o.v3=1;o.mode='api';}o.mode=o.mode||'api';o.srv=o.srv||'';o.tok=o.tok||'';o.sites=o.sites||[{name:'쿠팡 주문수집',url:o.url||'',memo:'하루 2회 자동 수집(07:00·19:00) · 송장 전송'}];o.url=o.url||'';o.courier=o.courier||'CJ대한통운';o.f=o.f||{status:'NEW',ch:'',q:'',from:'',to:''};
   o.chs=o.chs||[{code:'ably',name:'에이블리',cols:Object.assign({},OH_ABLY),hr:1,on:true},{code:'smartstore',name:'스마트스토어(엑셀)',cols:{},hr:1,on:true},{code:'coupang',name:'쿠팡(엑셀)',cols:{},hr:1,on:true}];return o;}
 function ohCh(code){var c=ohInit().chs.filter(function(x){return x.code===code;})[0];return c?c.name:code;}
 function ohDate(v){if(v==null||v==='')return '';var s=String(v).trim();if(/^\d{5}(\.\d+)?$/.test(s)&&+s>20000&&+s<80000){return new Date(Math.round((+s-25569)*86400000)).toISOString().slice(0,19);}
@@ -1125,11 +1126,32 @@ function ohFiltered(){var f=ohInit().f,q=(f.q||'').toLowerCase();return ohInit()
 function ohKpi(l,v){return '<div class="card" style="margin:0;padding:12px"><div class="sub">'+l+'</div><div class="num" style="font-size:22px;font-weight:700;margin-top:4px">'+v+'</div></div>';}
 function vOh(){var o=ohInit();
   var h='<div class="card"><h2>주문 통합관리 <span class="sub">이셀러스·사방넷 같은 주문 수집</span></h2><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">'
-   +'<button type="button" id="ohM0" class="'+(o.mode==='hub'?'':'ghost')+'">바로가기 (별도 페이지)</button><button type="button" id="ohM1" class="'+(o.mode==='local'?'':'ghost')+'">내장형 (이 대시보드에 저장)</button><button type="button" id="ohM2" class="'+(o.mode==='server'?'':'ghost')+'">서버 연결형 (order_hub 웹)</button></div>';
+   +'<button type="button" id="ohMA" class="'+(o.mode==='api'?'':'ghost')+'">쿠팡 API 등록·수집</button><button type="button" id="ohM0" class="'+(o.mode==='hub'?'':'ghost')+'">사이트 바로가기</button><button type="button" id="ohM1" class="'+(o.mode==='local'?'':'ghost')+'">내장형 (이 대시보드에 저장)</button><button type="button" id="ohM2" class="'+(o.mode==='server'?'':'ghost')+'">서버 연결형 (order_hub 웹)</button></div>';
+  if(o.mode==='api')return h+'</div>'+vOhApi();
   if(o.mode==='hub')return h+'</div>'+vOhHub();
   if(o.mode==='server')return h+vOhServer()+'</div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">'+OH_VIEWS.map(function(v){return '<button type="button" data-ohv="'+v[0]+'" class="'+(o.view===v[0]?'':'ghost')+'">'+v[1]+'</button>';}).join('')+'</div></div>';
   var fn={dash:ohDash,orders:ohOrders,collect:ohCollect,inv:ohInv,sku:ohSku,logs:ohLogs,chs:ohChs}[o.view]||ohDash;return h+fn();}
+var OH_API={msg:'',orders:null};
+function vOhApi(){var o=ohInit(),ok=/^https:\/\//.test(o.srv||'');
+  var h='<div class="card"><h2>쿠팡 API 등록 <span class="sub">업체코드 · Access Key · Secret Key</span></h2>'
+   +'<p class="note">쿠팡 Wing 아이디/비밀번호는 받지 않습니다. 키는 내 주문서버(order_hub)에만 암호화되어 저장되고, 이 화면에는 남기지 않습니다. 자동 수집은 서버가 하루 2번(07:00·19:00) 합니다.</p>'
+   +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:8px">'
+   +'<label class="fld"><span>내 주문서버 주소 (https://...)</span><input id="oaS" value="'+esc(o.srv)+'" placeholder="https://order.내도메인.co.kr"></label>'
+   +'<label class="fld"><span>서버 관리 비밀번호 (ADMIN_TOKEN)</span><input id="oaT" type="password" autocomplete="off" value="'+esc(o.tok)+'"></label>'
+   +'<label class="fld"><span>업체코드 (A로 시작)</span><input id="oaV" autocomplete="off"></label>'
+   +'<label class="fld"><span>Access Key</span><input id="oaA" type="password" autocomplete="off"></label>'
+   +'<label class="fld"><span>Secret Key</span><input id="oaK" type="password" autocomplete="off"></label></div>'
+   +'<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px"><button type="button" id="oaReg">등록</button><button type="button" class="ghost" id="oaTest">연결 테스트</button><button type="button" class="ghost" id="oaIp">서버 IP 확인</button><button type="button" class="ghost" id="oaRun">지금 주문 수집</button><button type="button" class="ghost" id="oaInv">송장 쿠팡 전송</button><button type="button" class="ghost" id="oaList">수집된 주문 보기</button>'+(ok?'<a href="'+esc(o.srv)+'" target="_blank" rel="noopener noreferrer"><button type="button" class="ghost">서버 화면 열기 ↗</button></a>':'')+'</div>'
+   +'<p class="note" id="oaMsg">'+esc(OH_API.msg)+'</p>'
+   +'<p class="note">서버가 없으면 등록·수집이 되지 않습니다. 쿠팡은 등록한 고정 IP의 서버에서만 호출을 받습니다. 키 발급 때 IP 칸에 서버 IP를 넣으세요. 키는 약 6개월마다 만료됩니다.</p></div>';
+  var L=OH_API.orders;
+  if(L)h+='<div class="card"><h2>수집된 주문 <span class="sub">'+L.length+'건 (최근)</span></h2><div class="scroll"><table><thead><tr><th>주문일시</th><th>주문번호</th><th>상품명</th><th>옵션</th><th>수량</th><th>금액</th><th>받는분</th><th>상태</th><th>송장</th></tr></thead><tbody>'
+   +(L.map(function(x){return '<tr><td>'+esc(String(x.ordered_at||'').replace('T',' '))+'</td><td>'+esc(x.order_no)+'</td><td>'+esc(x.product_name)+'</td><td>'+esc(x.option_name)+'</td><td class="num">'+esc(x.quantity)+'</td><td class="num">'+won(+x.price||0)+'</td><td>'+esc(x.receiver_name)+'</td><td>'+esc(({NEW:'신규',CONFIRMED:'발주확인',SHIPPED:'발송완료',CANCELED:'취소'})[x.status]||x.status)+'</td><td>'+esc((x.courier||'')+' '+(x.invoice_no||''))+'</td></tr>';}).join('')||'<tr><td colspan="9" class="sub">주문 없음</td></tr>')+'</tbody></table></div></div>';
+  return h;}
+async function ohSrv(path,method,body){var o=ohInit();if(!/^https:\/\//.test(o.srv||''))throw new Error('서버 주소(https://)를 먼저 입력하세요');
+  var r=await fetch(o.srv.replace(/\/+$/,'')+path,{method:method||'GET',headers:{'X-Admin-Token':o.tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  var j=await r.json().catch(function(){return {};});if(!r.ok)throw new Error(j.detail||('서버 응답 '+r.status));return j;}
 function vOhHub(){var o=ohInit(),L=o.sites;
   var h='<div class="card"><h2>내 사이트 바로가기 <span class="sub">누르면 새 페이지로 열립니다</span></h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">';
   L.forEach(function(x,i){var ok=/^https:\/\//.test(x.url||'');
@@ -1178,6 +1200,17 @@ function ohChs(){var o=ohInit();return '<div class="grid2">'+o.chs.map(function(
    +'<div class="row" style="gap:6px"><button type="button" data-ohcs="'+i+'">저장</button><button type="button" class="ghost" data-ohcd="'+i+'">삭제</button></div></div>';}).join('')+'</div>'
    +'<div class="card"><h2>엑셀 판매처 추가</h2><div class="row" style="gap:6px;flex-wrap:wrap"><input id="ohNc" placeholder="코드 (예: zigzag)"><input id="ohNn" placeholder="이름 (예: 지그재그)"><button type="button" id="ohNa">추가</button></div></div>';}
 function bindOh(){var o=ohInit(),$=function(i){return document.getElementById(i);},on=function(i,f){var e=$(i);if(e)e.onclick=f;},re=function(){save();render();};
+  on('ohMA',function(){o.mode='api';re();});
+  (function(){var g=function(i){var e=$(i);return e?e.value.trim():'';};
+    var run=function(id,fn){on(id,async function(){o.srv=g('oaS');o.tok=g('oaT');save();OH_API.msg='처리 중...';var m=$('oaMsg');if(m)m.textContent=OH_API.msg;try{OH_API.msg=await fn();}catch(e){OH_API.msg='❌ '+(e&&e.message||e);}var keep=OH_API.orders;re();});};
+    run('oaReg',async function(){var v=g('oaV'),a=g('oaA'),k=g('oaK');if(!v||!a||!k)throw new Error('업체코드, Access Key, Secret Key를 모두 입력하세요');
+      await ohSrv('/api/admin/channels/coupang','POST',{enabled:true,secrets:{vendor_id:v,access_key:a,secret_key:k}});return '✅ 등록했습니다. [연결 테스트]를 눌러 확인하세요.';});
+    run('oaTest',async function(){var r=await ohSrv('/api/admin/channels/coupang/test','POST');return (r.ok?'✅ ':'❌ ')+r.msg;});
+    run('oaIp',async function(){var r=await ohSrv('/api/admin/myip');return r.ip?'이 서버 IP: '+r.ip+' (쿠팡 키 발급 화면의 IP 칸에 입력)':(r.msg||'확인 실패');});
+    run('oaRun',async function(){var r=await ohSrv('/api/collect?days=2','POST');OH_API.orders=await ohSrv('/api/orders?channel=coupang&status=');return r.map(function(x){return x.error?('❌ '+x.channel+': '+x.error):('✅ '+x.channel+' '+x.fetched+'건 중 신규 '+x.inserted+'건');}).join(' / ');});
+    run('oaInv',async function(){var r=await ohSrv('/api/market/send-invoices?channel=coupang','POST');return r.msg||('송장 전송 '+r.sent+'건'+(r.fail.length?' / 실패 '+r.fail.length+'건: '+r.fail.slice(0,3).join(' | '):''));});
+    run('oaList',async function(){OH_API.orders=await ohSrv('/api/orders?channel=coupang&status=');return '불러왔습니다';});
+  })();
   on('ohM0',function(){o.mode='hub';re();});on('ohM1',function(){o.mode='local';re();});
   on('hbAdd',function(){var n=$('hbN').value.trim(),u=$('hbU').value.trim();if(!n||!/^https:\/\//.test(u)){alert('이름과 https:// 주소를 입력하세요');return;}o.sites.push({name:n,url:u,memo:$('hbM').value.trim()});re();});
   Array.prototype.forEach.call(document.querySelectorAll('[data-hdel]'),function(b){b.onclick=function(){if(confirm('삭제할까요?')){o.sites.splice(+b.getAttribute('data-hdel'),1);re();}};});
@@ -1219,7 +1252,8 @@ function render(){
   if(an){var ks=AUTO&&AUTO.prices?Object.keys(AUTO.prices):[];an.textContent=S.set.auto!==true?'종가 자동 반영 꺼짐 · 현재가는 직접 입력한 값입니다':(ks.length?'종가 자동 반영 중 · 기준일 '+(AUTO.asOf||'—')+' · '+ks.length+'개 종목'+(AUTO.source?' · 출처 '+AUTO.source:''):'종가 자료 없음 · 현재가는 직접 입력한 값입니다');}
   liveNote();
   var t=document.getElementById('tabs');t.innerHTML='';
-  TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
+  if(PAGE==='orders'){var bk=document.createElement('button');bk.type='button';bk.textContent='← 주식 대시보드';bk.onclick=function(){location.href='./';};t.appendChild(bk);var cur=document.createElement('button');cur.type='button';cur.className='on';cur.textContent='쿠팡 주문관리';t.appendChild(cur);var h1=document.querySelector('h1');if(h1)h1.textContent='주문 통합관리';var mn=document.getElementById('monthNav');if(mn)mn.style.display='none';document.title='주문 통합관리';}
+  else TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){if(x[0]==='oh'){location.href='orders.html';return;}location.hash=x[0];};t.appendChild(b);});
   var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
@@ -1453,7 +1487,7 @@ async function load(){
   render();
   setStatus(remote?(got?'저장된 데이터를 불러옴':'토스 화면 기준 값 표시 중. 수정하면 저장됩니다'):'이 브라우저에만 저장됨');
 }
-function route(){var h=location.hash.replace('#','');tab=TABS.some(function(x){return x[0]===h;})?h:'dash';if(S)render();}
+function route(){var h=location.hash.replace('#','');if(PAGE==='orders'){tab='oh';if(S)render();return;}if(h==='oh'){location.replace('orders.html');return;}tab=TABS.some(function(x){return x[0]===h;})?h:'dash';if(S)render();}
 window.addEventListener('hashchange',route);
 S=seed();route();render();load();
 setTimeout(function(){liveRefresh();liveLoop();newsLoop();},1800);
