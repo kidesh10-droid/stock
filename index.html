@@ -159,7 +159,7 @@ html{-webkit-text-size-adjust:100%}
 'use strict';
 var ORD_TABS=[['api','API 등록·수집'],['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정'],['hub','바로가기']];
 var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
@@ -208,7 +208,7 @@ function seed(){
     set:{pcap:9000000,prate:0.132,fx:FX0,cash:5828186,loan:0,taxRate:0.22,deduct:2500000},rlVer:7,rl:rlNew().map(function(r,i){r.id=i+1;return r;}),pensVer:3,pens:[{id:1,acct:'퇴직연금 DC',kind:'원리금보장형',name:'농협은행 퇴직연금정기예금 (DC/IRP) 1년',principal:291670,value:295459}].concat(pensNew().map(function(p,i){p.id=i+2;return p;})),pc:[],sim:{},memos:(function(){var m={};m[d]='토스 화면 기준으로 평균단가와 현재가를 입력했습니다.';return m;})(),jtab:'ALL',nextId:{trades:id,notes:2}};
 }
 function norm(o){if(!o||!Array.isArray(o.trades))return null;
-  o.sim=o.sim||{};o.watch=o.watch||[];o.cp=o.cp||{drafts:[],cur:0,cfg:{},next:1};if(!o.pens)o.pens=[{id:1,acct:'퇴직연금 DC',name:'농협은행 퇴직연금정기예금 (DC/IRP) 1년',principal:291670,value:295459}];o.pc=o.pc||[];if((o.pensVer||0)<2){var mx=0;o.pens.forEach(function(p){mx=Math.max(mx,+p.id||0);if(p.id===1&&!p.kind)p.kind='원리금보장형';});pensNew().forEach(function(p){p.id=++mx;o.pens.push(p);});o.pensVer=2;}if((o.pensVer||0)<3){o.pens.forEach(function(p){if(!p.qty&&/TIGER 미국필라델피아반도체/.test(p.name||''))p.qty=86;});o.pensVer=3;}o.plans=o.plans||{};o.p30=o.p30||p30Def();if(!o.p30.s39){o.p30.start=39;o.p30.s39=1;}if(o.rl&&(o.rlVer||0)<2){o.rl.forEach(function(r){if(/^화면4/.test(r.src||'')){r.kind='해외주식';r.on=true;r.memo='해외 실현손익';}if(/판매수익/.test(r.src||'')&&r.on===false){r.kind='해외주식';r.src='토스 양도소득세 · 판매수익 (대조용 합계)';r.memo='판매수익 +5,580,709원 (12.1%). 화면1~4 합계와 대조하는 행이라 합산에서 뺐습니다.';}});}if(o.rl&&(o.rlVer||0)<3){o.rl.forEach(function(r){if(/^화면[1-4]/.test(r.src||''))r.on=false;if(/판매수익/.test(r.src||'')){r.on=true;r.kind='해외주식';r.src='토스증권 · 판매수익 (해외 합계)';r.memo='토스증권 한 곳 합계, +12.1%. 화면1~4는 같은 토스증권의 세부 화면이라 합산에서 뺐습니다.';}});}if(o.rl&&(o.rlVer||0)<4){o.rl.forEach(function(r){var m=/^화면([1-4])/.exec(r.src||'');if(m){r.on=true;r.kind='해외주식';r.src=r.src.replace(/^화면(\d) · .*$/,function(_,d){return '토스증권 계좌'+d+' (화면'+d+(d==='4'?', 01-25~11-25':'')+')';});}if(/판매수익/.test(r.src||'')){r.on=false;r.src='토스 양도소득세 · 판매수익 (대조용)';r.memo='+12.1%. 계좌1~4 합계 5,502,410원과 대조하는 행이라 합산에서 뺐습니다. 차이 78,299원.';}});}if(o.rl&&(o.rlVer||0)<5){o.rl.forEach(function(r){if(/판매수익/.test(r.src||'')){r.on=true;r.src='토스증권 · 판매수익';r.memo='토스증권 양도소득세 화면, +12.1%';}});}o.rlVer=5;if(!o.rl){o.rl=rlNew().map(function(r,i){r.id=i+1;return r;});}o.notes=o.notes||[];o.memos=o.memos||{};o.notes.forEach(function(n){o.memos[n.date]=(o.memos[n.date]?o.memos[n.date]+' / ':'')+n.text;});o.notes=[];o.notes=o.notes||[];o.prices=o.prices||{};o.acct=o.acct||'전체';o.month=o.month||nowKey();
+  o.sim=o.sim||{};o.watch=o.watch||[];o.alerts=Array.isArray(o.alerts)?o.alerts:[];o.alertLog=Array.isArray(o.alertLog)?o.alertLog:[];o.cp=o.cp||{drafts:[],cur:0,cfg:{},next:1};if(!o.pens)o.pens=[{id:1,acct:'퇴직연금 DC',name:'농협은행 퇴직연금정기예금 (DC/IRP) 1년',principal:291670,value:295459}];o.pc=o.pc||[];if((o.pensVer||0)<2){var mx=0;o.pens.forEach(function(p){mx=Math.max(mx,+p.id||0);if(p.id===1&&!p.kind)p.kind='원리금보장형';});pensNew().forEach(function(p){p.id=++mx;o.pens.push(p);});o.pensVer=2;}if((o.pensVer||0)<3){o.pens.forEach(function(p){if(!p.qty&&/TIGER 미국필라델피아반도체/.test(p.name||''))p.qty=86;});o.pensVer=3;}o.plans=o.plans||{};o.p30=o.p30||p30Def();if(!o.p30.s39){o.p30.start=39;o.p30.s39=1;}if(o.rl&&(o.rlVer||0)<2){o.rl.forEach(function(r){if(/^화면4/.test(r.src||'')){r.kind='해외주식';r.on=true;r.memo='해외 실현손익';}if(/판매수익/.test(r.src||'')&&r.on===false){r.kind='해외주식';r.src='토스 양도소득세 · 판매수익 (대조용 합계)';r.memo='판매수익 +5,580,709원 (12.1%). 화면1~4 합계와 대조하는 행이라 합산에서 뺐습니다.';}});}if(o.rl&&(o.rlVer||0)<3){o.rl.forEach(function(r){if(/^화면[1-4]/.test(r.src||''))r.on=false;if(/판매수익/.test(r.src||'')){r.on=true;r.kind='해외주식';r.src='토스증권 · 판매수익 (해외 합계)';r.memo='토스증권 한 곳 합계, +12.1%. 화면1~4는 같은 토스증권의 세부 화면이라 합산에서 뺐습니다.';}});}if(o.rl&&(o.rlVer||0)<4){o.rl.forEach(function(r){var m=/^화면([1-4])/.exec(r.src||'');if(m){r.on=true;r.kind='해외주식';r.src=r.src.replace(/^화면(\d) · .*$/,function(_,d){return '토스증권 계좌'+d+' (화면'+d+(d==='4'?', 01-25~11-25':'')+')';});}if(/판매수익/.test(r.src||'')){r.on=false;r.src='토스 양도소득세 · 판매수익 (대조용)';r.memo='+12.1%. 계좌1~4 합계 5,502,410원과 대조하는 행이라 합산에서 뺐습니다. 차이 78,299원.';}});}if(o.rl&&(o.rlVer||0)<5){o.rl.forEach(function(r){if(/판매수익/.test(r.src||'')){r.on=true;r.src='토스증권 · 판매수익';r.memo='토스증권 양도소득세 화면, +12.1%';}});}o.rlVer=5;if(!o.rl){o.rl=rlNew().map(function(r,i){r.id=i+1;return r;});}o.notes=o.notes||[];o.memos=o.memos||{};o.notes.forEach(function(n){o.memos[n.date]=(o.memos[n.date]?o.memos[n.date]+' / ':'')+n.text;});o.notes=[];o.notes=o.notes||[];o.prices=o.prices||{};o.acct=o.acct||'전체';o.month=o.month||nowKey();
   o.set=Object.assign({pcap:9000000,prate:0.132,auto:false,fx:FX0,cash:0,loan:0,taxRate:0.22,deduct:2500000},o.set||{});
   o.nextId=o.nextId||{};
   o.nextId.trades=Math.max(o.nextId.trades||1,Math.max.apply(null,[0].concat(o.trades.map(function(x){return +x.id||0;})))+1);
@@ -1263,7 +1263,7 @@ function render(){
     if(sl){sl.textContent='← 주식 투자 장부로';sl.setAttribute('href','./');}}
   else{if(sl){sl.textContent='쿠팡 주문관리 →';sl.setAttribute('href','orders.html');}}
   if(PAGE!=='orders')TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
-  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
+  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
   if(tab==='set')document.getElementById('backup').value=JSON.stringify(S);
@@ -1307,6 +1307,7 @@ function bind(){
   if(tab==='cp')bindCp();
   if(tab==='oh')bindOh();
   if(tab==='watch')bindWatch();
+  if(tab==='alert')bindAlert();
   if(tab==='rl')bindRl();
   if(tab==='notes')bindJournal();
   q('#noteForm',function(f){f.onsubmit=function(e){e.preventDefault();S.notes.push({id:S.nextId.notes++,date:v('nDate'),tag:v('nTag'),text:v('nText')});save();render();};});
@@ -1320,6 +1321,63 @@ function bind(){
 }
 
 /* ---------- persistence ---------- */
+
+var AL_OPS={ge:'가격이 이 값 이상',le:'가격이 이 값 이하',up:'전일 대비 +% 이상 상승',dn:'전일 대비 −% 이상 하락'};
+var ALQ={};
+function alInit(){if(S){if(!Array.isArray(S.alerts))S.alerts=[];if(!Array.isArray(S.alertLog))S.alertLog=[];}}
+function alertsOn(){alInit();return (S.alerts||[]).some(function(a){return a.on;});}
+function alCond(a,q){var p=q.p,pc=q.prev>0?(p-q.prev)/q.prev*100:null;
+  if(a.op==='ge')return p>=a.v;if(a.op==='le')return p<=a.v;
+  if(pc===null)return false;if(a.op==='up')return pc>=a.v;if(a.op==='dn')return pc<=-a.v;return false;}
+function alDesc(a){return a.op==='ge'?'≥ '+a.v:a.op==='le'?'≤ '+a.v:a.op==='up'?'전일 대비 +'+a.v+'% 이상':'전일 대비 −'+a.v+'% 이상';}
+function alBeep(){try{var C=window.AudioContext||window.webkitAudioContext,c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=0.08;o.start();setTimeout(function(){o.stop();c.close();},350);}catch(e){}}
+async function alertQuote(sym){var m=MKT[sym];if(m&&m.p>0&&Date.now()-(m.t||0)<75000)return m;var d=await liveFull(sym);if(d){MKT[sym]=d;return d;}return null;}
+var AL_BUSY=false;
+async function alertCheck(){alInit();if(AL_BUSY||!S||!alertsOn())return;AL_BUSY=true;var fired=[];
+  try{var list=S.alerts.filter(function(a){return a.on;}),done={};
+    for(var i=0;i<list.length;i++){var a=list[i];if(!(a.v>=0))continue;
+      var q=await alertQuote(a.sym);ALQ[a.sym]=q;if(!q)continue;
+      if(alCond(a,q)){var cool=a.rep?30*60000:0;if(Date.now()-(a.hit||0)<cool)continue;
+        a.hit=Date.now();a.last=q.p;if(!a.rep)a.on=false;
+        var pc=q.prev>0?((q.p-q.prev)/q.prev*100):null;
+        var msg=(a.name||a.sym)+' '+alDesc(a)+' 도달 · 현재 '+q.p+(pc===null?'':' ('+(pc>=0?'+':'')+pc.toFixed(2)+'%)');
+        fired.push(msg);S.alertLog.unshift({t:Date.now(),m:msg});}}
+    S.alertLog=S.alertLog.slice(0,30);
+  }catch(e){}
+  AL_BUSY=false;
+  if(fired.length){save();alBeep();try{document.title='🔔 '+fired[0];}catch(e){}
+    fired.forEach(function(m){try{if(window.Notification&&Notification.permission==='granted')new Notification('조건 알림',{body:m});}catch(e){}});
+    if(tab==='alert'){var a0=document.activeElement,typ=a0&&/^(INPUT|TEXTAREA|SELECT)$/.test(a0.tagName);if(!typ)render();}
+    else setStatus('🔔 '+fired[0],true);}
+  else if(tab==='alert'){var a1=document.activeElement,t1=a1&&/^(INPUT|TEXTAREA|SELECT)$/.test(a1.tagName);if(!t1)render();}}
+function vAlert(){alInit();var perm=(window.Notification&&Notification.permission)||'unsupported';
+  var h='<div class="card"><h2>조건 알림 <span class="sub">가격이 정한 조건에 닿으면 알려 드립니다 (주문은 하지 않습니다)</span></h2>'
+   +'<div class="row" style="gap:6px;flex-wrap:wrap;align-items:end">'
+   +'<label class="fld"><span>종목 코드</span><input id="alS" placeholder="TQQQ, 005930.KS, BTC-USD" style="width:190px"></label>'
+   +'<label class="fld"><span>이름(선택)</span><input id="alN" placeholder="TQQQ" style="width:120px"></label>'
+   +'<label class="fld"><span>조건</span><select id="alO">'+Object.keys(AL_OPS).map(function(k){return '<option value="'+k+'">'+AL_OPS[k]+'</option>';}).join('')+'</select></label>'
+   +'<label class="fld"><span>값 (가격 또는 %)</span><input id="alV" inputmode="decimal" style="width:110px"></label>'
+   +'<label class="fld"><span>&nbsp;</span><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="alR"> 반복(30분마다)</label></label>'
+   +'<button type="button" id="alAdd">추가</button></div>'
+   +'<p class="note">종목 코드: 미국은 <b>TQQQ</b>, 코스피는 <b>005930.KS</b>, 코스닥은 <b>.KQ</b>, 코인은 <b>BTC-USD</b>처럼 입력합니다. 가격은 그 시장의 통화 기준입니다(미국 달러, 한국 원).</p>'
+   +'<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">'+(perm==='granted'?'<span class="sub">✅ 브라우저 알림 켜짐</span>':perm==='denied'?'<span class="sub err">브라우저 알림이 차단돼 있습니다 (주소창 자물쇠에서 허용)</span>':perm==='unsupported'?'':'<button type="button" class="ghost" id="alPerm">브라우저 알림 켜기</button>')+'<button type="button" class="ghost" id="alTest">알림 소리 시험</button></div></div>';
+  var L=S.alerts;h+='<div class="card"><h2>내 알림 <span class="sub">'+(alertsOn()?'확인 중 · 1분마다 시세를 가져와 비교':'켜진 알림 없음')+'</span></h2><div class="scroll"><table><thead><tr><th>종목</th><th>조건</th><th>현재가</th><th>상태</th><th></th></tr></thead><tbody>'
+   +(L.map(function(a,i){var q=ALQ[a.sym]||MKT[a.sym];var cur=q&&q.p>0?String(q.p)+(q.prev>0?' ('+((q.p-q.prev)/q.prev*100>=0?'+':'')+((q.p-q.prev)/q.prev*100).toFixed(2)+'%)':''):'—';
+     var st=a.on?'<b style="color:#1a7f4b">감시 중</b>':(a.hit?'발동 '+new Date(a.hit).toLocaleString('ko-KR'):'꺼짐');
+     return '<tr><td>'+esc(a.name||a.sym)+' <span class="sub">'+esc(a.sym)+'</span></td><td>'+esc(alDesc(a))+(a.rep?' · 반복':'')+'</td><td class="num">'+esc(cur)+'</td><td>'+st+'</td><td><button type="button" class="ghost" data-altog="'+i+'">'+(a.on?'끄기':'다시 켜기')+'</button> <button type="button" class="ghost" data-aldel="'+i+'">삭제</button></td></tr>';}).join('')||'<tr><td colspan="5" class="sub">알림이 없습니다</td></tr>')+'</tbody></table></div></div>';
+  h+='<div class="card"><h2>알림 기록</h2>'+((S.alertLog||[]).length?'<ul style="margin:0;padding-left:18px">'+S.alertLog.map(function(x){return '<li>'+esc(new Date(x.t).toLocaleString('ko-KR'))+' · '+esc(x.m)+'</li>';}).join('')+'</ul>':'<p class="sub">아직 없습니다</p>')+'</div>'
+   +'<div class="card"><p class="note"><b>알아 둘 점</b><br>· 이 페이지(탭)가 <b>열려 있는 동안만</b> 확인합니다. 닫으면 알림이 오지 않습니다. 탭은 다른 창 뒤에 있어도 되지만, 컴퓨터가 절전 상태면 멈춥니다.<br>· 시세는 약 1분마다 가져오는 방식이라 초 단위 실시간이 아니고, 종목에 따라 몇 분 지연될 수 있습니다(특히 국내 종목).<br>· 이 기능은 알림만 하고 주문은 하지 않습니다. 매수·매도는 직접 하세요.</p></div>';
+  return h;}
+function bindAlert(){alInit();var $g=function(i){return document.getElementById(i);};
+  var on=function(id,f){var e=$g(id);if(e)e.onclick=f;};
+  on('alAdd',function(){var sym=$g('alS').value.trim().toUpperCase(),v=parseFloat(String($g('alV').value).replace(/,/g,''));
+    if(!/^[A-Z0-9.\-=^]{1,15}$/.test(sym)){alert('종목 코드를 확인하세요 (예: TQQQ, 005930.KS)');return;}
+    if(!(v>0)){alert('값을 입력하세요');return;}
+    S.alerts.push({id:Date.now(),sym:sym,name:$g('alN').value.trim(),op:$g('alO').value,v:v,rep:$g('alR').checked,on:true,hit:0});save();render();alertCheck();});
+  on('alPerm',function(){try{Notification.requestPermission().then(function(){render();});}catch(e){}});
+  on('alTest',function(){alBeep();try{if(window.Notification&&Notification.permission==='granted')new Notification('조건 알림',{body:'알림 시험입니다'});}catch(e){}});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-aldel]'),function(b){b.onclick=function(){S.alerts.splice(+b.getAttribute('data-aldel'),1);save();render();};});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-altog]'),function(b){b.onclick=function(){var a=S.alerts[+b.getAttribute('data-altog')];a.on=!a.on;if(a.on)a.hit=0;save();render();if(a.on)alertCheck();};});}
 var LIVE={busy:false,t:0,ok:0,fail:[],fails:0,fx:0,total:0};
 function liveSyms(){var m={};(S.watch||[]).forEach(function(w){if(/^[A-Z][A-Z.\-]{0,5}$/.test(w))m[w]=w;});S.trades.forEach(function(t){var tk=String(t.tk).toUpperCase();if(t.mkt==='US'&&/^[A-Z][A-Z.\-]{0,5}$/.test(tk))m[tk]=tk;else if(t.mkt==='CR'&&/^[A-Z]{2,6}$/.test(tk))m[tk]=tk+'-KRW';});return m;}
 async function liveOne(sym){
@@ -1476,8 +1534,8 @@ async function liveRefresh(){
     var mkOk=MK.filter(function(x){return !x.fxItem&&MKT[x.s]&&MKT[x.s].prev>0;}).length;
     LIVE.fails=(ok+mkOk)>0?0:LIVE.fails+1;
   }catch(e){LIVE.fails++;}
-  LIVE.busy=false;paint();}
-function liveLoop(){setInterval(function(){if(S.set.live===false||LIVE.fails>=3||document.visibilityState==='hidden')return;var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;liveRefresh();},60000);}
+  LIVE.busy=false;paint();alertCheck();}
+function liveLoop(){setInterval(function(){if(S.set.live===false||LIVE.fails>=3||(document.visibilityState==='hidden'&&!alertsOn()))return;var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;liveRefresh();},60000);}
 function setStatus(t,e){var s=document.getElementById('status');s.textContent=t;s.className='sub'+(e?' err':'');}
 function save(){try{localStorage.setItem('stk_v1',JSON.stringify(S));}catch(e){}clearTimeout(timer);setStatus('저장 중');timer=setTimeout(persist,700);}
 async function persist(){if(!remote){setStatus('이 브라우저에만 저장됨');return;}
