@@ -1052,7 +1052,7 @@ var OH_ST={NEW:'신규',CONFIRMED:'발주확인',SHIPPED:'발송완료',CANCELED
 var OH_ABLY={order_no:'주문번호',item_no:'상품주문번호',ordered_at:'주문일시',product_name:'상품명',option_name:'옵션',quantity:'수량',price:'결제금액',receiver_name:'수령인',receiver_phone:'수령인연락처',zipcode:'우편번호',address:'주소',memo:'배송메모'};
 var OH_VIEWS=[['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정']];
 var OH_MSG={};
-function ohInit(){var o=S.oh=S.oh||{};o.orders=o.orders||[];o.sku=o.sku||[];o.logs=o.logs||[];o.next=o.next||1;o.view=o.view||'dash';o.mode=o.mode||'local';o.url=o.url||'';o.courier=o.courier||'CJ대한통운';o.f=o.f||{status:'NEW',ch:'',q:'',from:'',to:''};
+function ohInit(){var o=S.oh=S.oh||{};o.orders=o.orders||[];o.sku=o.sku||[];o.logs=o.logs||[];o.next=o.next||1;o.view=o.view||'dash';o.mode=o.mode||'hub';o.sites=o.sites||[{name:'쿠팡 주문수집',url:o.url||'',memo:'하루 2회 자동 수집(07:00·19:00) · 송장 전송'}];o.url=o.url||'';o.courier=o.courier||'CJ대한통운';o.f=o.f||{status:'NEW',ch:'',q:'',from:'',to:''};
   o.chs=o.chs||[{code:'ably',name:'에이블리',cols:Object.assign({},OH_ABLY),hr:1,on:true},{code:'smartstore',name:'스마트스토어(엑셀)',cols:{},hr:1,on:true},{code:'coupang',name:'쿠팡(엑셀)',cols:{},hr:1,on:true}];return o;}
 function ohCh(code){var c=ohInit().chs.filter(function(x){return x.code===code;})[0];return c?c.name:code;}
 function ohDate(v){if(v==null||v==='')return '';var s=String(v).trim();if(/^\d{5}(\.\d+)?$/.test(s)&&+s>20000&&+s<80000){return new Date(Math.round((+s-25569)*86400000)).toISOString().slice(0,19);}
@@ -1125,10 +1125,20 @@ function ohFiltered(){var f=ohInit().f,q=(f.q||'').toLowerCase();return ohInit()
 function ohKpi(l,v){return '<div class="card" style="margin:0;padding:12px"><div class="sub">'+l+'</div><div class="num" style="font-size:22px;font-weight:700;margin-top:4px">'+v+'</div></div>';}
 function vOh(){var o=ohInit();
   var h='<div class="card"><h2>주문 통합관리 <span class="sub">이셀러스·사방넷 같은 주문 수집</span></h2><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">'
-   +'<button type="button" id="ohM1" class="'+(o.mode==='local'?'':'ghost')+'">내장형 (이 대시보드에 저장)</button><button type="button" id="ohM2" class="'+(o.mode==='server'?'':'ghost')+'">서버 연결형 (order_hub 웹)</button></div>';
+   +'<button type="button" id="ohM0" class="'+(o.mode==='hub'?'':'ghost')+'">바로가기 (별도 페이지)</button><button type="button" id="ohM1" class="'+(o.mode==='local'?'':'ghost')+'">내장형 (이 대시보드에 저장)</button><button type="button" id="ohM2" class="'+(o.mode==='server'?'':'ghost')+'">서버 연결형 (order_hub 웹)</button></div>';
+  if(o.mode==='hub')return h+'</div>'+vOhHub();
   if(o.mode==='server')return h+vOhServer()+'</div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">'+OH_VIEWS.map(function(v){return '<button type="button" data-ohv="'+v[0]+'" class="'+(o.view===v[0]?'':'ghost')+'">'+v[1]+'</button>';}).join('')+'</div></div>';
   var fn={dash:ohDash,orders:ohOrders,collect:ohCollect,inv:ohInv,sku:ohSku,logs:ohLogs,chs:ohChs}[o.view]||ohDash;return h+fn();}
+function vOhHub(){var o=ohInit(),L=o.sites;
+  var h='<div class="card"><h2>내 사이트 바로가기 <span class="sub">누르면 새 페이지로 열립니다</span></h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">';
+  L.forEach(function(x,i){var ok=/^https:\/\//.test(x.url||'');
+    h+='<div class="card" style="margin:0"><b>'+esc(x.name)+'</b><p class="sub" style="margin:4px 0 8px">'+esc(x.memo||'')+'</p>'
+     +(ok?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><button type="button">열기 ↗</button></a>':'<span class="sub err">주소를 입력하세요</span>')
+     +' <button type="button" class="ghost" data-hedit="'+i+'">주소 수정</button> <button type="button" class="ghost" data-hdel="'+i+'">삭제</button></div>';});
+  h+='</div></div><div class="card"><h2>사이트 추가</h2><div class="row" style="gap:6px;flex-wrap:wrap"><input id="hbN" placeholder="이름 (예: 네이버 주문)" style="width:170px"><input id="hbU" placeholder="https://..." style="min-width:240px;flex:1"><input id="hbM" placeholder="메모(선택)" style="width:200px"><button type="button" id="hbAdd">추가</button></div>'
+   +'<p class="note">주문 수집 서버(order_hub)는 따로 운영되는 별도 사이트입니다. 서버를 올린 뒤 주소를 넣어 두면 여기서 바로 열 수 있고, 다른 마켓/사이트도 같은 방식으로 추가합니다.</p></div>';
+  return h;}
 function vOhServer(){var o=ohInit(),u=o.url||'',ok=/^https:\/\/|^http:\/\/localhost/.test(u);
   var h='<p class="note">올려주신 <b>order_hub</b>(서버 + 로그인 + DB)를 서버에 올린 뒤 주소를 넣으면, 그 웹 화면이 이 탭 안에 그대로 열립니다. 마켓 API 수집·송장 전송은 이 방식이 맞습니다.</p>'
    +'<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><input id="ohUrl" placeholder="https://order.내도메인.co.kr" value="'+esc(u)+'" style="min-width:260px;flex:1"><button type="button" id="ohUrlSave">저장</button>'+(ok?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"><button type="button" class="ghost">새 창으로 열기</button></a>':'')+'</div>';
@@ -1168,7 +1178,10 @@ function ohChs(){var o=ohInit();return '<div class="grid2">'+o.chs.map(function(
    +'<div class="row" style="gap:6px"><button type="button" data-ohcs="'+i+'">저장</button><button type="button" class="ghost" data-ohcd="'+i+'">삭제</button></div></div>';}).join('')+'</div>'
    +'<div class="card"><h2>엑셀 판매처 추가</h2><div class="row" style="gap:6px;flex-wrap:wrap"><input id="ohNc" placeholder="코드 (예: zigzag)"><input id="ohNn" placeholder="이름 (예: 지그재그)"><button type="button" id="ohNa">추가</button></div></div>';}
 function bindOh(){var o=ohInit(),$=function(i){return document.getElementById(i);},on=function(i,f){var e=$(i);if(e)e.onclick=f;},re=function(){save();render();};
-  on('ohM1',function(){o.mode='local';re();});on('ohM2',function(){o.mode='server';re();});
+  on('ohM0',function(){o.mode='hub';re();});on('ohM1',function(){o.mode='local';re();});
+  on('hbAdd',function(){var n=$('hbN').value.trim(),u=$('hbU').value.trim();if(!n||!/^https:\/\//.test(u)){alert('이름과 https:// 주소를 입력하세요');return;}o.sites.push({name:n,url:u,memo:$('hbM').value.trim()});re();});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hdel]'),function(b){b.onclick=function(){if(confirm('삭제할까요?')){o.sites.splice(+b.getAttribute('data-hdel'),1);re();}};});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hedit]'),function(b){b.onclick=function(){var x=o.sites[+b.getAttribute('data-hedit')],u=prompt('주소 (https://...)',x.url||'');if(u!=null){u=u.trim();if(u&&!/^https:\/\//.test(u)){alert('https:// 로 시작해야 합니다');return;}x.url=u;re();}};});on('ohM2',function(){o.mode='server';re();});
   on('ohUrlSave',function(){o.url=($('ohUrl').value||'').trim();re();});
   Array.prototype.forEach.call(document.querySelectorAll('[data-ohv]'),function(b){b.onclick=function(){o.view=b.getAttribute('data-ohv');re();};});
   on('ohfGo',function(){o.f={status:$('ohfS').value,ch:$('ohfC').value,from:$('ohfF').value,to:$('ohfT').value,q:$('ohfQ').value.trim()};re();});
