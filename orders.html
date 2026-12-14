@@ -159,7 +159,7 @@ html{-webkit-text-size-adjust:100%}
 'use strict';
 var ORD_TABS=[['api','API 등록·수집'],['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정'],['hub','바로가기']];
 var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['lotto','로또 번호'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
@@ -1263,7 +1263,7 @@ function render(){
     if(sl){sl.textContent='← 주식 투자 장부로';sl.setAttribute('href','./');}}
   else{if(sl){sl.textContent='쿠팡 주문관리 →';sl.setAttribute('href','orders.html');}}
   if(PAGE!=='orders')TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
-  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
+  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,lotto:vLotto,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
   if(tab==='set')document.getElementById('backup').value=JSON.stringify(S);
@@ -1308,6 +1308,7 @@ function bind(){
   if(tab==='oh')bindOh();
   if(tab==='watch')bindWatch();
   if(tab==='alert')bindAlert();
+  if(tab==='lotto')bindLotto();
   if(tab==='rl')bindRl();
   if(tab==='notes')bindJournal();
   q('#noteForm',function(f){f.onsubmit=function(e){e.preventDefault();S.notes.push({id:S.nextId.notes++,date:v('nDate'),tag:v('nTag'),text:v('nText')});save();render();};});
@@ -1378,6 +1379,116 @@ function bindAlert(){alInit();var $g=function(i){return document.getElementById(
   on('alTest',function(){alBeep();try{if(window.Notification&&Notification.permission==='granted')new Notification('조건 알림',{body:'알림 시험입니다'});}catch(e){}});
   Array.prototype.forEach.call(document.querySelectorAll('[data-aldel]'),function(b){b.onclick=function(){S.alerts.splice(+b.getAttribute('data-aldel'),1);save();render();};});
   Array.prototype.forEach.call(document.querySelectorAll('[data-altog]'),function(b){b.onclick=function(){var a=S.alerts[+b.getAttribute('data-altog')];a.on=!a.on;if(a.on)a.hit=0;save();render();if(a.on)alertCheck();};});}
+/* ===== 로또 6/45 번호 생성기 (역대 당첨번호 통계 + 가중 추첨) ===== */
+var LT={rows:null,busy:false,err:'',src:'',t:0,tried:0,out:[],msg:'',cfgLoaded:false,
+  cfg:{mode:'all',str:1,win:100,sumLo:100,sumHi:175,oddMin:2,oddMax:4,maxRun:2,pop:true,inc:'',exc:'',cnt:5}};
+var LT_MODES={all:'전체 회차 출현 빈도',rec:'최근 N회 출현 빈도',gap:'오래 안 나온 번호 가중',mix:'전체 + 최근 혼합'};
+function ltInit(){if(!S)return;if(!S.lotto)S.lotto={saved:[],cfg:null};if(!Array.isArray(S.lotto.saved))S.lotto.saved=[];
+  if(!LT.cfgLoaded){LT.cfgLoaded=true;if(S.lotto.cfg)Object.assign(LT.cfg,S.lotto.cfg);}}
+function ltLoad(force){if(LT.busy)return;
+  if(!LT.rows){try{var c=JSON.parse(localStorage.getItem('lotto_v1')||'null');if(c&&c.rows&&c.rows.length>100){LT.rows=c.rows;LT.t=c.t||0;LT.src='저장해 둔 데이터';}}catch(e){}}
+  if(!force&&LT.rows&&Date.now()-LT.t<6*3600e3)return;
+  if(!force&&Date.now()-LT.tried<60000)return;
+  LT.tried=Date.now();LT.busy=true;LT.err='';
+  var done=function(){LT.busy=false;if(tab==='lotto'){var a=document.activeElement,typ=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(!typ)render();}};
+  try{fetch('https://smok95.github.io/lotto/results/all.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(a){
+      var rows=[];(a||[]).forEach(function(x){if(!x||!x.numbers||x.numbers.length!==6||!(x.draw_no>0))return;var ns=x.numbers.map(Number).sort(function(p,q){return p-q;});
+        if(ns.some(function(n,i){return !(n>=1&&n<=45)||(i&&n===ns[i-1]);}))return;rows.push([+x.draw_no].concat(ns,[+x.bonus_no||0,String(x.date||'').slice(0,10)]));});
+      rows.sort(function(p,q){return p[0]-q[0];});if(rows.length<100)throw new Error('데이터 형식이 예상과 다릅니다');
+      LT.rows=rows;LT.t=Date.now();LT.src='동행복권 추첨결과 (smok95 미러)';try{localStorage.setItem('lotto_v1',JSON.stringify({t:LT.t,rows:rows}));}catch(e){}
+    }).catch(function(e){LT.err='데이터를 불러오지 못했습니다: '+(e&&e.message||e)+(LT.rows?' (저장해 둔 데이터를 사용 중)':'');}).then(done);}
+  catch(e){LT.err='데이터를 불러오지 못했습니다: '+e.message;done();}}
+function ltStat(rows,n){var r=n>0?rows.slice(-n):rows,f=[],g=[],i,k;for(i=0;i<=45;i++){f[i]=0;g[i]=null;}
+  r.forEach(function(x){for(var j=1;j<=6;j++)f[x[j]]++;});
+  for(i=rows.length-1;i>=0;i--)for(k=1;k<=6;k++){var v=rows[i][k];if(g[v]==null)g[v]=rows.length-1-i;}
+  for(i=1;i<=45;i++)if(g[i]==null)g[i]=rows.length;
+  return {f:f,g:g,n:r.length};}
+function ltWeights(rows,c){var all=ltStat(rows,0),rec=ltStat(rows,Math.max(10,+c.win||100)),w=[0],i,s=+c.str;if(!(s>=0))s=1;
+  var m=all.n*6/45,mr=rec.n*6/45;
+  for(i=1;i<=45;i++){var b;
+    if(c.mode==='all')b=all.f[i]/m;else if(c.mode==='rec')b=rec.f[i]/mr;else if(c.mode==='gap')b=(all.g[i]+1)/7.5;else b=0.5*all.f[i]/m+0.5*rec.f[i]/mr;
+    w[i]=Math.pow(Math.max(b,0.05),s);}
+  return w;}
+function ltParse(t){var out=[];String(t||'').split(/[^0-9]+/).forEach(function(x){var n=parseInt(x,10);if(n>=1&&n<=45&&out.indexOf(n)<0)out.push(n);});return out;}
+function ltPick(w,inc,exc){var set=inc.slice(),pool=[],i;for(i=1;i<=45;i++)if(set.indexOf(i)<0&&exc.indexOf(i)<0)pool.push(i);
+  while(set.length<6&&pool.length){var tot=0;pool.forEach(function(n){tot+=w[n];});var r=Math.random()*tot,j=0;for(;j<pool.length-1;j++){r-=w[pool[j]];if(r<=0)break;}set.push(pool.splice(j,1)[0]);}
+  return set.sort(function(a,b){return a-b;});}
+function ltInfo(s){var sum=0,odd=0,run=1,mx=1,lo=0;s.forEach(function(n,i){sum+=n;if(n%2)odd++;if(n<=31)lo++;if(i&&n===s[i-1]+1){run++;if(run>mx)mx=run;}else run=1;});return {sum:sum,odd:odd,run:mx,lo:lo};}
+function ltOk(s,c){if(s.length!==6)return false;var f=ltInfo(s);if(f.sum<c.sumLo||f.sum>c.sumHi)return false;if(f.odd<c.oddMin||f.odd>c.oddMax)return false;if(f.run>c.maxRun)return false;if(c.pop&&f.lo>4)return false;return true;}
+function ltGen(){ltInit();var c=LT.cfg;LT.msg='';
+  if(!LT.rows){LT.msg='당첨번호 데이터가 아직 없습니다. 먼저 불러오세요.';return;}
+  var inc=ltParse(c.inc),exc=ltParse(c.exc);
+  if(inc.length>5){LT.msg='고정수는 5개까지만 넣을 수 있습니다.';return;}
+  if(inc.some(function(n){return exc.indexOf(n)>=0;})){LT.msg='고정수와 제외수에 같은 번호가 있습니다.';return;}
+  if(45-exc.length<6){LT.msg='제외수가 너무 많습니다.';return;}
+  var w=ltWeights(LT.rows,c),out=[],seen={},cnt=Math.min(10,Math.max(1,+c.cnt||5)),relaxed=0,g;
+  for(g=0;g<cnt;g++){var best=null,ok=false,t;
+    for(t=0;t<5000;t++){var s=ltPick(w,inc,exc);var key=s.join(',');if(seen[key])continue;best=s;if(ltOk(s,c)){ok=true;break;}}
+    if(!best)break;if(!ok)relaxed++;seen[best.join(',')]=1;out.push({nums:best,ok:ok});}
+  LT.out=out;S.lotto.cfg=Object.assign({},c);save();
+  if(relaxed)LT.msg='필터 조건을 만족하는 조합을 못 찾은 게임이 '+relaxed+'개 있습니다(표시됨). 합계·홀짝·고정수 조건을 완화해 보세요.';}
+function ltPhi(z){var t=1/(1+0.2316419*Math.abs(z)),d=0.3989423*Math.exp(-z*z/2),p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p;}
+function ltChi(rows){var f=ltStat(rows,0).f,E=rows.length*6/45,x=0,i;for(i=1;i<=45;i++)x+=Math.pow(f[i]-E,2)/E;var df=44,z=(Math.pow(x/df,1/3)-(1-2/(9*df)))/Math.sqrt(2/(9*df));return {x:x,p:1-ltPhi(z),E:E};}
+function ltBall(n,sm){var col=n<=10?'#f5b400':n<=20?'#3b82f6':n<=30?'#ef4444':n<=40?'#6b7280':'#22a65a';
+  return '<span style="display:inline-block;min-width:'+(sm?24:34)+'px;height:'+(sm?24:34)+'px;line-height:'+(sm?24:34)+'px;border-radius:50%;background:'+col+';color:#fff;text-align:center;font-weight:700;font-size:'+(sm?12:15)+'px;margin:2px">'+n+'</span>';}
+function ltRank(nums,win,bonus){var m=0;nums.forEach(function(n){if(win.indexOf(n)>=0)m++;});var b=nums.indexOf(bonus)>=0;
+  return {m:m,r:m===6?'1등':m===5&&b?'2등':m===5?'3등':m===4?'4등':m===3?'5등':'낙첨'};}
+function vLotto(){ltInit();var c=LT.cfg,rows=LT.rows,h='';
+  var last=rows&&rows[rows.length-1];
+  h+='<div class="card"><h2>로또 6/45 번호 생성기 <span class="sub">역대 당첨번호 통계로 번호마다 뽑힐 확률을 다르게 정해 추첨합니다</span></h2>'
+   +'<p class="note">'+(rows?('데이터: <b>'+rows.length+'회차</b> (최근 '+last[0]+'회, '+esc(last[8]||'')+') · '+esc(LT.src)):'아직 당첨번호 데이터가 없습니다.')+(LT.busy?' · 불러오는 중…':'')+' <button type="button" class="ghost" id="ltReload">당첨번호 새로 불러오기</button></p>'
+   +(LT.err?'<p class="note err">'+esc(LT.err)+'</p>':'')+'</div>';
+  var sel=function(k,opts){return '<select data-ltc="'+k+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(c[k])===String(o[0])?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>';};
+  var inp=function(k,w,ph){return '<input data-ltc="'+k+'" value="'+esc(c[k])+'" style="width:'+w+'px"'+(ph?' placeholder="'+ph+'"':'')+'>';};
+  h+='<div class="card"><h2>생성 조건</h2><div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">'
+   +'<label class="fld"><span>확률 계산 방식</span>'+sel('mode',Object.keys(LT_MODES).map(function(k){return [k,LT_MODES[k]];}))+'</label>'
+   +'<label class="fld"><span>편향 강도</span>'+sel('str',[[0,'0 (완전 무작위)'],[0.5,'약하게'],[1,'보통'],[2,'강하게'],[3,'아주 강하게']])+'</label>'
+   +'<label class="fld"><span>최근 N회</span>'+inp('win',70)+'</label>'
+   +'<label class="fld"><span>게임 수</span>'+sel('cnt',[1,2,3,4,5,6,7,8,9,10].map(function(n){return [n,n+'게임'];}))+'</label></div>'
+   +'<div class="row" style="gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px">'
+   +'<label class="fld"><span>합계 범위</span><span>'+inp('sumLo',60)+' ~ '+inp('sumHi',60)+'</span></label>'
+   +'<label class="fld"><span>홀수 개수</span><span>'+sel('oddMin',[0,1,2,3,4,5,6].map(function(n){return [n,n];}))+' ~ '+sel('oddMax',[0,1,2,3,4,5,6].map(function(n){return [n,n];}))+'</span></label>'
+   +'<label class="fld"><span>연속번호 최대</span>'+sel('maxRun',[[1,'없음'],[2,'2개까지'],[3,'3개까지'],[6,'제한 없음']])+'</label>'
+   +'<label class="fld"><span>&nbsp;</span><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-ltc="pop"'+(c.pop?' checked':'')+'> 1~31 편중 피하기</label></label></div>'
+   +'<div class="row" style="gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px">'
+   +'<label class="fld"><span>꼭 넣을 번호(최대 5개)</span>'+inp('inc',150,'예: 7, 21')+'</label>'
+   +'<label class="fld"><span>빼고 싶은 번호</span>'+inp('exc',190,'예: 4, 13')+'</label>'
+   +'<button type="button" id="ltGen"'+(rows?'':' disabled')+'>번호 생성</button></div>'
+   +'<p class="note">합계 100~175, 홀수 2~4개는 역대 당첨 조합의 약 70~80%가 속하는 범위입니다. 편향 강도 0이면 단순 무작위와 같습니다.</p>'
+   +(LT.msg?'<p class="note err">'+esc(LT.msg)+'</p>':'')+'</div>';
+  if(LT.out.length){h+='<div class="card"><h2>생성 결과 <span class="sub">'+esc(LT_MODES[c.mode])+' · 강도 '+esc(c.str)+'</span> <button type="button" class="ghost" id="ltSaveAll">전부 저장</button></h2>';
+    LT.out.forEach(function(g,i){var f=ltInfo(g.nums);
+      h+='<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #eee;padding:4px 0"><b style="width:22px">'+'ABCDEFGHIJ'.charAt(i)+'</b><span>'+g.nums.map(function(n){return ltBall(n);}).join('')+'</span>'
+       +'<span class="sub">합 '+f.sum+' · 홀 '+f.odd+':짝 '+(6-f.odd)+(g.ok?'':' · <span class="err">필터 미충족</span>')+'</span> <button type="button" class="ghost" data-ltsv="'+i+'">저장</button></div>';});
+    h+='</div>';}
+  if(rows){var all=ltStat(rows,0),rec=ltStat(rows,Math.max(10,+c.win||100)),w=ltWeights(rows,c),tot=0,i;for(i=1;i<=45;i++)tot+=w[i];
+    var avgF=rows.length*6/45,mx=0;for(i=1;i<=45;i++)if(all.f[i]>mx)mx=all.f[i];
+    h+='<div class="card"><h2>번호별 통계와 뽑힐 비중 <span class="sub">현재 설정 기준</span></h2><div class="scroll" style="max-height:380px;overflow:auto"><table><thead><tr><th>번호</th><th>전체 출현</th><th></th><th>최근 '+rec.n+'회</th><th>안 나온 회차</th><th>뽑힐 비중</th></tr></thead><tbody>'
+     +(function(){var s='';for(var n=1;n<=45;n++){s+='<tr><td>'+ltBall(n,1)+'</td><td class="num">'+all.f[n]+'</td><td style="width:90px"><div style="height:8px;background:#3b82f6;opacity:.7;width:'+Math.round(all.f[n]/mx*90)+'px"></div></td><td class="num">'+rec.f[n]+'</td><td class="num">'+all.g[n]+'</td><td class="num">'+(w[n]/tot*100).toFixed(2)+'%</td></tr>';}return s;})()
+     +'</tbody></table></div><p class="note">균등하면 번호마다 2.22%입니다. 전체 평균 출현은 번호당 약 '+avgF.toFixed(0)+'회입니다.</p></div>';
+    var ch=ltChi(rows);
+    h+='<div class="card"><h2>이 통계가 정말 쓸모 있을까? <span class="sub">균등성 검정</span></h2>'
+     +'<p class="note">45개 번호의 출현 횟수가 "모든 번호가 똑같이 나온다"는 가정과 얼마나 다른지 카이제곱으로 확인했습니다. 카이제곱 <b>'+ch.x.toFixed(1)+'</b> (자유도 44), 근사 p값 <b>'+ch.p.toFixed(2)+'</b>. '
+     +(ch.p>0.05?'차이가 우연으로 설명되는 수준입니다. 많이 나온 번호가 따로 "잘 나오는" 번호라는 증거는 없습니다.':'차이가 우연보다 크게 나왔습니다. 다만 이것만으로 다음 회차를 예측할 수는 없습니다.')+'</p></div>';
+    h+='<div class="card"><h2>당첨 확률 (어떤 번호를 골라도 같습니다)</h2><table><thead><tr><th>등수</th><th>조건</th><th>확률</th></tr></thead><tbody>'
+     +'<tr><td>1등</td><td>6개 일치</td><td class="num">1 / 8,145,060</td></tr><tr><td>2등</td><td>5개 + 보너스</td><td class="num">1 / 1,357,510</td></tr><tr><td>3등</td><td>5개 일치</td><td class="num">1 / 35,725</td></tr><tr><td>4등</td><td>4개 일치</td><td class="num">1 / 733</td></tr><tr><td>5등</td><td>3개 일치</td><td class="num">1 / 45</td></tr></tbody></table>'
+     +'<p class="note"><b>솔직하게</b><br>· 추첨은 매번 독립이라 과거 빈도가 다음 추첨에 영향을 주지 않습니다. 이 생성기가 당첨 확률을 올리지는 못합니다. 1,2,3,4,5,6도 이 표와 똑같은 확률입니다.<br>· 다만 <b>1~31 편중(생일 번호)과 연속번호를 피하면</b> 같은 번호를 고른 사람이 적어, 만약 1등이 되었을 때 당첨금을 나눠 갖는 인원이 줄 가능성은 있습니다. 필터가 하는 일은 그것뿐입니다.<br>· 데이터는 외부 미러(smok95)에서 가져오며 오류가 있을 수 있습니다. 정확한 결과는 동행복권에서 확인하세요.</p></div>';}
+  var sv=S.lotto.saved;
+  h+='<div class="card"><h2>저장한 번호 <span class="sub">'+(last?'최근 '+last[0]+'회 당첨번호와 대조':'')+'</span></h2>'
+   +(sv.length?'<div class="scroll"><table><thead><tr><th>저장일</th><th>번호</th>'+(last?'<th>최근 회차 결과</th>':'')+'<th></th></tr></thead><tbody>'
+    +sv.map(function(x,i){var r=last?ltRank(x.nums,last.slice(1,7),last[7]):null;return '<tr><td>'+esc(new Date(x.t).toLocaleDateString('ko-KR'))+'</td><td>'+x.nums.map(function(n){return ltBall(n,1);}).join('')+'</td>'+(r?'<td>'+r.m+'개 일치 · '+r.r+'</td>':'')+'<td><button type="button" class="ghost" data-ltdel="'+i+'">삭제</button></td></tr>';}).join('')+'</tbody></table></div>'
+    :'<p class="sub">저장한 번호가 없습니다</p>')+'</div>';
+  return h;}
+function bindLotto(){ltInit();ltLoad(false);var $g=function(i){return document.getElementById(i);};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ltc]'),function(e){e.onchange=function(){var k=e.getAttribute('data-ltc'),v=e.type==='checkbox'?e.checked:e.value;
+    if(/^(win|sumLo|sumHi|oddMin|oddMax|maxRun|cnt)$/.test(k)){v=parseInt(v,10);if(!(v>=0))v=LT.cfg[k];}else if(k==='str'){v=parseFloat(v);if(!(v>=0))v=1;}
+    LT.cfg[k]=v;S.lotto.cfg=Object.assign({},LT.cfg);save();render();};});
+  var on=function(id,f){var e=$g(id);if(e)e.onclick=f;};
+  on('ltReload',function(){ltLoad(true);render();});
+  on('ltGen',function(){ltGen();render();});
+  on('ltSaveAll',function(){LT.out.forEach(function(g){S.lotto.saved.unshift({t:Date.now(),nums:g.nums.slice()});});S.lotto.saved=S.lotto.saved.slice(0,40);save();render();});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ltsv]'),function(b){b.onclick=function(){var g=LT.out[+b.getAttribute('data-ltsv')];if(!g)return;S.lotto.saved.unshift({t:Date.now(),nums:g.nums.slice()});S.lotto.saved=S.lotto.saved.slice(0,40);save();render();};});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ltdel]'),function(b){b.onclick=function(){S.lotto.saved.splice(+b.getAttribute('data-ltdel'),1);save();render();};});}
 var LIVE={busy:false,t:0,ok:0,fail:[],fails:0,fx:0,total:0};
 function liveSyms(){var m={};(S.watch||[]).forEach(function(w){if(/^[A-Z][A-Z.\-]{0,5}$/.test(w))m[w]=w;});S.trades.forEach(function(t){var tk=String(t.tk).toUpperCase();if(t.mkt==='US'&&/^[A-Z][A-Z.\-]{0,5}$/.test(tk))m[tk]=tk;else if(t.mkt==='CR'&&/^[A-Z]{2,6}$/.test(tk))m[tk]=tk+'-KRW';});return m;}
 async function liveOne(sym){
