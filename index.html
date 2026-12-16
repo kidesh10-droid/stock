@@ -159,7 +159,7 @@ html{-webkit-text-size-adjust:100%}
 'use strict';
 var ORD_TABS=[['api','API 등록·수집'],['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정'],['hub','바로가기']];
 var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['lotto','로또 번호'],['sales','매출 전표'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['lotto','로또 번호'],['sales','매출 전표'],['ad','쿠팡 광고'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
@@ -1263,7 +1263,7 @@ function render(){
     if(sl){sl.textContent='← 주식 투자 장부로';sl.setAttribute('href','./');}}
   else{if(sl){sl.textContent='쿠팡 주문관리 →';sl.setAttribute('href','orders.html');}}
   if(PAGE!=='orders')TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
-  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,lotto:vLotto,sales:vSales,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
+  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
   if(tab==='set')document.getElementById('backup').value=JSON.stringify(S);
@@ -1310,6 +1310,7 @@ function bind(){
   if(tab==='alert')bindAlert();
   if(tab==='lotto')bindLotto();
   if(tab==='sales')bindSales();
+  if(tab==='ad')bindAd();
   if(tab==='rl')bindRl();
   if(tab==='notes')bindJournal();
   q('#noteForm',function(f){f.onsubmit=function(e){e.preventDefault();S.notes.push({id:S.nextId.notes++,date:v('nDate'),tag:v('nTag'),text:v('nText')});save();render();};});
@@ -1583,6 +1584,68 @@ function bindSales(){slInit();var $g=function(i){return document.getElementById(
   on('slCsv',function(){var rows=[['전표번호','일자','거래처','주문번호','주문자','품목','수량','단가','공급가액','부가세','합계','입금']].concat(S.sales.slice().sort(function(a,b){return a.date<b.date?-1:1;}).map(function(x){var a=slAmt(x);return [x.no||'',x.date,x.cust,x.ord||x.memo||'',x.buyer||'',x.item,x.qty,x.price,a.sup,a.vat,a.tot,x.paid?'입금':'미수'];}));
     var csv='﻿'+rows.map(function(r){return r.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
     try{var u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='매출전표_'+today()+'.csv';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u);},1000);}catch(e){alert('내보내기에 실패했습니다');}});}
+/* ===== 쿠팡 광고보고서 · 품목 대조 · 이익 ===== */
+var AD={msg:'',keys:[]};
+function adInit(){if(!S)return;slInit();if(!S.adMap)S.adMap={};if(!S.adCfg)S.adCfg={win:'1',vat:'0',cp:true,from:'',to:''};}
+function adNum(v){var n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(n)?n:0;}
+function adNorm(s){return String(s||'').toLowerCase().replace(/[\s,·\/()\[\]\-_.]+/g,'');}
+function adShort(n){var p=String(n).split(','),t=p[0].trim(),l=p.length>1?p[p.length-1].trim():'';t=t.length>24?t.slice(0,24)+'…':t;return l&&l!==p[0].trim()?t+' · '+l:t;}
+function adParse(rows,fn){var hi=-1,i;for(i=0;i<Math.min(rows.length,10);i++){if(rows[i]&&rows[i].indexOf('광고비')>=0&&rows[i].indexOf('광고집행 상품명')>=0){hi=i;break;}}
+  if(hi<0)throw new Error('쿠팡 광고보고서 형식이 아닙니다 (광고비, 광고집행 상품명 열이 필요합니다)');
+  var H=rows[hi],c=function(n){var k=H.indexOf(n);if(k<0)throw new Error('열을 찾지 못했습니다: '+n);return k;};
+  var kN=c('광고집행 상품명'),kV=c('광고전환매출발생 상품명'),kI=c('노출수'),kC=c('클릭수'),kD=c('광고비'),
+    kk=['총 주문수(1일)','총 판매수량(1일)','총 전환매출액(1일)','총 주문수(14일)','총 판매수량(14일)','총 전환매출액(14일)'].map(c),m={},n=0;
+  var it=function(nm){return m[nm]||(m[nm]={name:nm,imp:0,clk:0,cost:0,o1:0,q1:0,r1:0,o14:0,q14:0,r14:0});};
+  for(i=hi+1;i<rows.length;i++){var r=rows[i];if(!r||!r[kN])continue;n++;var a=it(String(r[kN]));a.imp+=adNum(r[kI]);a.clk+=adNum(r[kC]);a.cost+=adNum(r[kD]);
+    var b=it(String(r[kV]||r[kN]));b.o1+=adNum(r[kk[0]]);b.q1+=adNum(r[kk[1]]);b.r1+=adNum(r[kk[2]]);b.o14+=adNum(r[kk[3]]);b.q14+=adNum(r[kk[4]]);b.r14+=adNum(r[kk[5]]);}
+  if(!n)throw new Error('광고 데이터 행이 없습니다');
+  var fm=/(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})/.exec(fn||'');
+  return {fn:fn,at:Date.now(),rowsN:n,from:fm?fm[1]+'-'+fm[2]+'-'+fm[3]:'',to:fm?fm[4]+'-'+fm[5]+'-'+fm[6]:'',items:Object.keys(m).map(function(k){return m[k];})};}
+function adSales(c){var rep=S.adRep||{},f=c.from||rep.from||'',t=c.to||rep.to||'9999-12-31';return S.sales.filter(function(x){return x.date>=f&&x.date<=t&&(!c.cp||x.cust==='쿠팡');});}
+function adCalc(){adInit();var rep=S.adRep,c=S.adCfg;if(!rep)return null;var vatm=c.vat==='1'?1.1:1,w=c.win==='14'?'14':'1',sales=adSales(c),soldSum={},tot={sup:0};
+  sales.forEach(function(x){var a=slAmt(x),k=x.item||'(품목 없음)';soldSum[k]=(soldSum[k]||0)+a.sup;tot.sup+=a.sup;});
+  var sold=Object.keys(soldSum),items=rep.items.filter(function(i){return i.cost>0||i['r'+w]>0||i['o'+w]>0;}).sort(function(a,b){return b.cost-a.cost||b['r'+w]-a['r'+w];});
+  var auto={};sold.forEach(function(s){var ns=adNorm(s);if(!ns||s==='(품목 없음)')return;var ms=items.filter(function(i){return adNorm(i.name).indexOf(ns)>=0;});if(ms.length===1)auto[s]=ms[0].name;});
+  var rows=items.map(function(i){var link=S.adMap[i.name],isAuto=false;if(link===undefined){link='';for(var s in auto){if(auto[s]===i.name){link=s;isAuto=true;break;}}}
+    var cost=i.cost*vatm,rev=link&&soldSum[link]!=null?soldSum[link]:0;return {i:i,cost:cost,rev:rev,link:link,auto:isAuto,conv:i['r'+w],ord:i['o'+w],qty:i['q'+w]};});
+  var cost=0,conv=0,imp=0,clk=0;rows.forEach(function(r){cost+=r.cost;conv+=r.conv;imp+=r.i.imp;clk+=r.i.clk;});
+  return {rows:rows,sold:sold,soldSum:soldSum,cost:cost,conv:conv,imp:imp,clk:clk,sales:tot.sup,n:sales.length,profit:tot.sup-cost};}
+function vAd(){adInit();var c=S.adCfg,rep=S.adRep,h='';
+  h+='<div class="card"><h2>쿠팡 광고보고서 <span class="sub">광고비를 내가 입력한 매출과 대조해 이익을 계산합니다</span></h2>'
+   +'<div class="row" style="gap:8px;flex-wrap:wrap;align-items:end"><label class="fld"><span>광고보고서 파일 (.xlsx)</span><input type="file" id="adFile" accept=".xlsx,.csv"></label>'
+   +'<label class="fld"><span>시작일</span><input type="date" id="adF" value="'+esc(c.from||(rep&&rep.from)||'')+'"></label>'
+   +'<label class="fld"><span>종료일</span><input type="date" id="adT" value="'+esc(c.to||(rep&&rep.to)||'')+'"></label>'
+   +'<label class="fld"><span>전환매출 기준</span><select id="adW"><option value="1"'+(c.win==='1'?' selected':'')+'>1일</option><option value="14"'+(c.win==='14'?' selected':'')+'>14일</option></select></label>'
+   +'<label class="fld"><span>광고비 부가세</span><select id="adV"><option value="0"'+(c.vat==='0'?' selected':'')+'>보고서 금액 그대로</option><option value="1"'+(c.vat==='1'?' selected':'')+'>10% 더해서 계산</option></select></label>'
+   +'<label class="fld"><span>&nbsp;</span><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="adC"'+(c.cp?' checked':'')+'> 거래처 쿠팡 전표만</label></label></div>'
+   +(AD.msg?'<p class="note err">'+esc(AD.msg)+'</p>':'')
+   +(rep?'<p class="note">불러온 파일: <b>'+esc(rep.fn||'')+'</b> · 광고 행 '+rep.rowsN+'개 · 기간 '+esc(rep.from||'?')+' ~ '+esc(rep.to||'?')+' <button type="button" class="ghost" id="adClr">지우기</button></p>':'<p class="note">쿠팡 광고센터에서 받은 <b>캠페인 보고서(.xlsx)</b>를 올리면, 파일 이름의 날짜(예: 20261201_20261216)를 기간으로 잡습니다. 파일은 이 브라우저 안에서만 읽습니다.</p>')+'</div>';
+  var R=adCalc();
+  if(R){var ratio=R.sales>0?R.cost/R.sales*100:null;
+    h+='<div class="card"><h2>기간 요약 <span class="sub">'+esc(c.from||rep.from||'')+' ~ '+esc(c.to||rep.to||'')+(c.cp?' · 쿠팡 전표':' · 전체 전표')+' '+R.n+'건</span></h2>'
+     +'<div class="row" style="gap:18px;flex-wrap:wrap">'
+     +'<div><div class="sub">입력한 매출 (공급가액)</div><div style="font-size:20px;font-weight:700">'+slFmt(R.sales)+'</div></div>'
+     +'<div><div class="sub">광고비</div><div style="font-size:20px;font-weight:700">− '+slFmt(R.cost)+'</div></div>'
+     +'<div><div class="sub">이익 (매출 − 광고비)</div><div style="font-size:20px;font-weight:700;color:'+(R.profit>=0?'#1a7f4b':'#c0392b')+'">'+(R.profit>=0?'':'−')+slFmt(Math.abs(R.profit))+'</div></div>'
+     +'<div><div class="sub">매출 대비 광고비</div><div style="font-size:20px;font-weight:700">'+(ratio==null?'—':ratio.toFixed(1)+'%')+'</div></div>'
+     +'<div><div class="sub">실제 광고수익률 (입력매출÷광고비)</div><div style="font-size:20px;font-weight:700">'+(R.cost>0?(R.sales/R.cost*100).toFixed(0)+'%':'—')+'</div></div>'
+     +'<div><div class="sub">쿠팡 표시 전환매출 · 광고수익률</div><div style="font-size:20px;font-weight:700">'+slFmt(R.conv)+' · '+(R.cost>0?(R.conv/R.cost*100).toFixed(0)+'%':'—')+'</div></div></div>'
+     +(R.n?'':'<p class="note err">이 기간에 입력한 매출 전표가 없습니다. 매출 전표 탭에서 먼저 입력하세요.</p>')+'</div>';
+    AD.keys=R.rows.map(function(r){return r.i.name;});
+    h+='<div class="card"><h2>품목별 광고비 대조 <span class="sub">광고 품목에 내 전표의 품목을 연결하면 품목별 이익이 나옵니다</span></h2><div class="scroll"><table><thead><tr><th>광고 품목</th><th>노출</th><th>클릭</th><th>광고비</th><th>쿠팡 전환매출</th><th>연결한 전표 품목</th><th>입력 매출</th><th>이익</th><th>광고비율</th></tr></thead><tbody>'
+     +(R.rows.map(function(r,k){var opts='<option value="">(연결 안 함)</option>'+R.sold.map(function(s){return '<option value="'+esc(s)+'"'+(r.link===s?' selected':'')+'>'+esc(s)+'</option>';}).join('');var pr=r.rev-r.cost;
+       return '<tr><td title="'+esc(r.i.name)+'">'+esc(adShort(r.i.name))+'</td><td class="num">'+slFmt(r.i.imp)+'</td><td class="num">'+slFmt(r.i.clk)+'</td><td class="num">'+slFmt(r.cost)+'</td><td class="num">'+slFmt(r.conv)+'</td>'
+        +'<td><select data-admap="'+k+'" style="max-width:170px">'+opts+'</select>'+(r.auto?' <span class="sub">자동</span>':'')+'</td><td class="num">'+slFmt(r.rev)+'</td><td class="num" style="color:'+(pr>=0?'#1a7f4b':'#c0392b')+'">'+(r.link?(pr<0?'−':'')+slFmt(Math.abs(pr)):'—')+'</td><td class="num">'+(r.link&&r.rev>0?(r.cost/r.rev*100).toFixed(1)+'%':'—')+'</td></tr>';}).join('')||'<tr><td colspan="9" class="sub">표시할 광고 품목이 없습니다</td></tr>')
+     +'<tr style="font-weight:700"><td>합계</td><td class="num">'+slFmt(R.imp)+'</td><td class="num">'+slFmt(R.clk)+'</td><td class="num">'+slFmt(R.cost)+'</td><td class="num">'+slFmt(R.conv)+'</td><td></td><td class="num">'+slFmt(R.sales)+'</td><td class="num">'+(R.profit<0?'−':'')+slFmt(Math.abs(R.profit))+'</td><td class="num">'+(R.sales>0?(R.cost/R.sales*100).toFixed(1)+'%':'—')+'</td></tr></tbody></table></div>'
+     +'<p class="note">합계 행의 입력 매출은 광고와 연결하지 않은 전표까지 포함한 <b>기간 전체 매출</b>입니다. 행별 입력 매출은 연결한 품목만 더한 값이라 합과 다를 수 있습니다.</p></div>';}
+  h+='<div class="card"><p class="note"><b>계산 기준</b><br>· 이익 = 내가 매출 전표에 입력한 매출(공급가액, 부가세 제외) − 광고비 입니다. <b>상품 원가, 쿠팡 수수료, 배송비는 빼지 않았습니다.</b><br>· 쿠팡 광고보고서의 광고비가 부가세 포함인지는 확인이 필요합니다. 포함이 아니면 위에서 "10% 더해서 계산"을 고르세요.<br>· 광고 품목과 전표 품목의 이름이 달라서 자동으로 못 맞춘 곳은 품목 칸에서 직접 선택하세요. 선택은 저장됩니다.<br>· 1일 전환매출은 광고 클릭 후 1일 안에 생긴 매출이고, 쿠팡이 알려 주는 값이라 내가 입력한 매출과 다를 수 있습니다.</p></div>';
+  return h;}
+function bindAd(){adInit();var $g=function(i){return document.getElementById(i);},c=S.adCfg;
+  var f=$g('adFile');if(f)f.onchange=function(){var file=f.files&&f.files[0];if(!file)return;AD.msg='읽는 중…';ohReadFile(file).then(function(rows){S.adRep=adParse(rows,file.name);c.from='';c.to='';AD.msg='';save();render();}).catch(function(e){AD.msg='파일을 읽지 못했습니다: '+(e&&e.message||e);render();});};
+  var set=function(id,k,fn){var e=$g(id);if(e)e.onchange=function(){c[k]=fn?fn(e):e.value;save();render();};};
+  set('adF','from');set('adT','to');set('adW','win');set('adV','vat');set('adC','cp',function(e){return e.checked;});
+  var clr=$g('adClr');if(clr)clr.onclick=function(){if(confirm('불러온 광고보고서를 지울까요? (연결 설정은 남습니다)')){S.adRep=null;save();render();}};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-admap]'),function(s){s.onchange=function(){S.adMap[AD.keys[+s.getAttribute('data-admap')]]=s.value;save();render();};});}
 var LIVE={busy:false,t:0,ok:0,fail:[],fails:0,fx:0,total:0};
 function liveSyms(){var m={};(S.watch||[]).forEach(function(w){if(/^[A-Z][A-Z.\-]{0,5}$/.test(w))m[w]=w;});S.trades.forEach(function(t){var tk=String(t.tk).toUpperCase();if(t.mkt==='US'&&/^[A-Z][A-Z.\-]{0,5}$/.test(tk))m[tk]=tk;else if(t.mkt==='CR'&&/^[A-Z]{2,6}$/.test(tk))m[tk]=tk+'-KRW';});return m;}
 async function liveOne(sym){
