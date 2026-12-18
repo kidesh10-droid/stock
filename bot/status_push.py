@@ -35,7 +35,23 @@ def build():
                      "avg": float(h["pchs_avg_pric"]), "price": int(h["prpr"]),
                      "pnl": int(h["evlu_pfls_amt"]), "pct": float(h["evlu_pfls_rt"])})
     o2 = (d.get("output2") or [{}])[0]
-    return {"updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "mode": "paper",
+    us_h = []
+    try:
+        import us
+        for h in us.balance().get("output1") or []:
+            q = int(float(h.get("ovrs_cblc_qty") or 0))
+            if q > 0:
+                us_h.append({"sym": h["ovrs_pdno"], "name": h.get("ovrs_item_name", ""), "qty": q, "avg": float(h.get("pchs_avg_pric") or 0),
+                             "price": float(h.get("now_pric2") or 0), "pnl": float(h.get("frcr_evlu_pfls_amt") or 0), "pct": float(h.get("evlu_pfls_rt") or 0)})
+    except Exception as e:
+        print("미국 잔고 생략:", e)
+    ul = []
+    try:
+        with open(os.path.join(HERE, "logs", "us_exec.log"), encoding="utf-8", errors="ignore") as f:
+            ul = [clean(x.rstrip()) for x in f.readlines()[-40:]]
+    except Exception:
+        pass
+    return {"us": us_h, "us_log": ul, "updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "mode": "paper",
             "cash": int(o2.get("dnca_tot_amt") or 0), "total": int(o2.get("tot_evlu_amt") or 0),
             "pnl": int(o2.get("evlu_pfls_smtl_amt") or 0), "holdings": hold, "log": tail_log()}
 

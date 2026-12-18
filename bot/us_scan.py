@@ -28,6 +28,7 @@ def one(sym, cache):
     return None, None
 
 def feat(sym, ex, rows):
+    allrows = rows[:60]
     rows = rows[:30]  # 최신순
     cl = [float(r["clos"]) for r in rows]; hi = [float(r["high"]) for r in rows]; lo = [float(r["low"]) for r in rows]
     vol = [int(float(r.get("tvol") or 0)) for r in rows]
@@ -36,7 +37,8 @@ def feat(sym, ex, rows):
     return {"sym": sym, "ex": ex, "last": cl[0], "d1": round((cl[0] / cl[1] - 1) * 100, 2), "d5": round((cl[0] / cl[5] - 1) * 100, 2),
             "d20": round((cl[0] / cl[min(20, len(cl) - 1)] - 1) * 100, 2), "atr10": round(atr, 2),
             "hi20": max(hi[:20]), "lo20": min(lo[:20]), "vol_ratio": round(vol[0] / (sum(vol[1:11]) / max(1, len(vol[1:11])) or 1), 2),
-            "closes10": cl[:10][::-1], "date": rows[0].get("xymd")}
+            "closes10": cl[:10][::-1], "date": rows[0].get("xymd"),
+            "bars": [[r.get("xymd"), float(r.get("open") or r["clos"]), float(r.get("high") or r["clos"]), float(r.get("low") or r["clos"]), float(r["clos"]), int(float(r.get("tvol") or 0))] for r in allrows[::-1]]}
 
 def main():
     cache = load_cache(); out = []
