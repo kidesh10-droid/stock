@@ -266,7 +266,7 @@ b.onclick=function(){try{if(cur()){document.documentElement.removeAttribute("dat
 'use strict';
 var ORD_TABS=[['api','API 등록·수집'],['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정'],['hub','바로가기']];
 var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['paper','모의 거래'],['lotto','로또 번호'],['sales','매출 전표'],['news','뉴스'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['paper','모의 거래'],['man','수동 거래'],['lotto','로또 번호'],['sales','매출 전표'],['news','뉴스'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
@@ -1371,7 +1371,7 @@ function render(){
     if(sl){sl.textContent='← 주식 투자 장부로';sl.setAttribute('href','./');}}
   else{if(sl){sl.textContent='쿠팡 주문관리 →';sl.setAttribute('href','orders.html');}}
   if(PAGE!=='orders')TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
-  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,bt:vBt,paper:vPaper,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
+  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,bt:vBt,paper:vPaper,man:vMan,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
   if(tab==='set')document.getElementById('backup').value=JSON.stringify(S);
@@ -1418,6 +1418,7 @@ function bind(){
   if(tab==='alert')bindAlert();
   if(tab==='bt')bindBt();
   if(tab==='paper')bindPaper();
+  if(tab==='man')bindMan();
   if(tab==='lotto')bindLotto();
   if(tab==='sales')bindSales();
   if(tab==='ad')bindAd();
@@ -2150,7 +2151,7 @@ function vPaper(){
     h+='<div class="hstat" style="margin:0 0 10px"><span>오늘 주문 <b>'+nAll+'건</b></span><span>접수·체결 <b>'+nOk+'</b></span><span>실패 <b>'+nFail+'</b></span><span>확인된 실현손익(추정) <b class="'+pCls(real)+'">'+(real>0?'+':real<0?'-':'')+'$'+Math.abs(real).toFixed(2)+'</b></span></div>';
     h+='<div style="overflow-x:auto"><table style="min-width:760px"><thead><tr><th class="l">시각</th><th class="l">종목</th><th class="l">구분</th><th>수량</th><th>지정가</th><th>체결가</th><th class="l">상태</th><th class="l">판단 이유</th></tr></thead><tbody>'+TR.slice(-60).reverse().map(function(t){
       var st=t.status||'';var sc=st==='체결'?'hu':st==='실패'?'hd':'';
-      return '<tr><td class="l num">'+esc((t.ts||'').slice(5,16))+'</td><td class="l"><b>'+esc(t.sym)+'</b></td><td class="l"><b class="'+(t.side==='buy'?'hu':'hd')+'">'+(t.side==='buy'?'매수':'매도')+'</b></td><td class="num">'+esc(t.qty)+'</td><td class="num">$'+pFmt(t.limit)+'</td><td class="num">'+(t.fill_price?'$'+pFmt(t.fill_price)+(t.fill_qty!=null&&t.fill_qty<t.qty?' ('+t.fill_qty+'주)':''):'—')+'</td><td class="l '+sc+'">'+esc(st)+(t.err?' <span class="hmute">'+esc(t.err)+'</span>':'')+'</td><td class="l hmute" style="white-space:normal;min-width:180px">'+esc(t.reason||'')+'</td></tr>';
+      return '<tr><td class="l num">'+esc((t.ts||'').slice(5,16))+'</td><td class="l"><b>'+esc(t.sym)+'</b></td><td class="l"><b class="'+(t.side==='buy'?'hu':'hd')+'">'+(t.side==='buy'?'매수':'매도')+'</b></td><td class="num">'+esc(t.qty)+'</td><td class="num">'+(t.ex==='KRX'?'시장가':'$'+pFmt(t.limit))+'</td><td class="num">'+(t.fill_price?(t.ex==='KRX'?won(t.fill_price)+'원':'$'+pFmt(t.fill_price))+(t.fill_qty!=null&&t.fill_qty<t.qty?' ('+t.fill_qty+'주)':''):'—')+'</td><td class="l '+sc+'">'+esc(st)+(t.err?' <span class="hmute">'+esc(t.err)+'</span>':'')+'</td><td class="l hmute" style="white-space:normal;min-width:180px">'+esc(t.reason||'')+'</td></tr>';
     }).join('')+'</tbody></table></div>';
   }
   h+='</div>';
@@ -2176,6 +2177,100 @@ function bindPaper(){
     if(t.dataset.sel)PAPER.sel=t.dataset.sel;if(t.dataset.rank)PAPER.rank=t.dataset.rank;if(t.dataset.n)PAPER.n=+t.dataset.n;render();};
   if(!PAPER.d&&!PAPER.snap&&!PAPER.err||Date.now()-PAPER.at>60000)paperLoad();
   if(!PAPER.timer)PAPER.timer=setInterval(function(){if(tab==='paper'&&Date.now()-PAPER.at>60000)paperLoad();},30000);
+}
+
+var MAN={q:'',res:[],sel:null,quote:null,bars:null,side:'buy',qty:'1',limit:'',live:null,msg:'',err:'',confirm:false,busy:false,tried:false,t:0,tm:null,recent:[]};
+try{MAN.recent=JSON.parse(localStorage.getItem('manRecent')||'[]');}catch(e){}
+function mApi(path,opt){opt=opt||{};opt.headers=Object.assign({'X-Paper':'1'},opt.headers||{});return fetch(path,opt).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('오류 '+r.status));return j;});});}
+function mUsd(m){return m==='KR'?'원':'$';}
+function mFmt(m,x){return m==='KR'?won(x)+'원':'$'+pFmt(x);}
+function vMan(){
+  var h='<div class="hts"><div class="hbar"><div><b style="font-size:16px">수동 거래</b> <span class="hmute">모의투자 가상 계좌 · 직접 주문</span></div></div>';
+  if(!window.SERVER_MODE){
+    return h+'<div class="hp"><div class="hsec">이 화면은 서버 대시보드에서만 주문할 수 있습니다</div><div class="hmute" style="line-height:1.7">GitHub 주소(github.io)에서는 안전을 위해 주문 기능을 막아 두었습니다. 증권사 키는 서버에만 있습니다.<br>주문하려면 PC에서 아래 두 단계를 하세요.<br>1) 터미널에서 <code>ssh -L 8080:127.0.0.1:8080 root@서버주소</code> 를 켜 둡니다.<br>2) 브라우저에서 <code>http://localhost:8080</code> 으로 접속한 뒤 "수동 거래" 탭을 엽니다.</div></div></div>';
+  }
+  var d=MAN.live&&MAN.live.d,T=MAN.live&&MAN.live.trades||[];
+  h+='<div class="hgrid"><div class="hp"><div class="hsec">종목 검색</div><input id="manQ" placeholder="이름, 티커, 6자리 종목코드" value="'+esc(MAN.q)+'" style="width:100%" autocomplete="off"><div id="manRes" class="hlist" style="margin-top:8px">'+manResHtml()+'</div>';
+  if(MAN.recent.length)h+='<div class="hsec" style="margin-top:14px">최근 본 종목</div><div class="hlist">'+MAN.recent.map(function(x){return '<div class="hrow" style="grid-template-columns:1fr auto" data-mpick=\''+esc(JSON.stringify(x))+'\'><b>'+esc(x.sym)+' <span class="hmute">'+esc(x.name||'')+'</span></b><span class="hmute">'+(x.market==='KR'?'국내':x.ex)+'</span></div>';}).join('')+'</div>';
+  h+='</div>';
+  h+='<div class="hp">';
+  var Q=MAN.quote,S0=MAN.sel;
+  if(!S0)h+='<div class="hmute" style="padding:80px 0;text-align:center">왼쪽에서 종목을 검색해 선택하세요.</div>';
+  else{
+    h+='<div class="hhead"><div><b style="font-size:20px">'+esc(S0.sym)+'</b> <span class="hmute">'+esc(S0.name||'')+' · '+(S0.market==='KR'?'국내':esc(Q?Q.ex:S0.ex))+'</span></div>'+(Q?'<div class="num" style="font-size:22px;font-weight:700">'+mFmt(S0.market,Q.last)+(Q.prev?' <span class="'+pCls(Q.last-Q.prev)+'" style="font-size:14px">'+pPct((Q.last/Q.prev-1)*100)+'</span>':'')+'</div>':'<div class="hmute">시세 불러오는 중…</div>')+'</div>';
+    h+=MAN.bars?pChart({bars:MAN.bars},60):'<div class="hmute" style="padding:50px 0;text-align:center">차트 불러오는 중…</div>';
+  }
+  h+='</div>';
+  h+='<div class="hp"><div class="hsec">주문</div>';
+  if(!S0||!Q)h+='<div class="hmute">종목을 선택하면 주문창이 열립니다.</div>';
+  else{
+    var kr=S0.market==='KR';
+    h+='<div class="htabs"><button type="button" data-mside="buy" class="'+(MAN.side==='buy'?'on':'')+'">매수</button><button type="button" data-mside="sell" class="'+(MAN.side==='sell'?'on':'')+'">매도</button></div>';
+    h+='<label class="f">수량 (주)<input id="manQty" class="n" type="number" min="1" step="1" value="'+esc(MAN.qty)+'"></label>';
+    h+='<div class="row" style="gap:6px;margin:6px 0">'+[1,5,10,50].map(function(n){return '<button type="button" class="hbtn" data-mqty="'+n+'">'+n+'</button>';}).join('')+'</div>';
+    h+=kr?'<div class="hmute" style="margin:8px 0">국내 모의주문은 <b>시장가</b>로 나갑니다 (평일 09:00~15:20).</div>':'<label class="f">지정가 ($) <span class="hmute">모의투자는 지정가만 가능</span><input id="manLim" class="n" type="number" step="0.01" value="'+esc(MAN.limit||Q.last)+'"></label><div class="row" style="gap:6px;margin:6px 0"><button type="button" class="hbtn" data-mlim="-1">-1%</button><button type="button" class="hbtn" data-mlim="0">현재가</button><button type="button" class="hbtn" data-mlim="1">+1%</button></div>';
+    h+='<div class="hmute" style="margin:8px 0" id="manEst"></div>';
+    if(!MAN.confirm)h+='<button type="button" class="pri" id="manGo" style="width:100%;padding:11px;'+(MAN.side==='sell'?'background:var(--neg)':'background:var(--pos)')+'">모의 '+(MAN.side==='buy'?'매수':'매도')+' 주문</button>';
+    else h+='<div class="banner" style="margin:6px 0">'+esc(S0.sym)+' '+esc(MAN.qty)+'주를 '+(kr?'시장가':'$'+esc(MAN.limit||Q.last)+' 지정가')+'로 모의 '+(MAN.side==='buy'?'매수':'매도')+'합니다. 맞습니까?</div><div class="row" style="gap:8px"><button type="button" class="pri" id="manOk" style="flex:1;padding:11px">'+(MAN.busy?'전송 중…':'확인하고 주문')+'</button><button type="button" id="manNo" style="padding:11px">취소</button></div>';
+  }
+  if(MAN.msg)h+='<div class="hmute hu" style="margin-top:10px">'+esc(MAN.msg)+'</div>';
+  if(MAN.err)h+='<div class="hmute hd" style="margin-top:10px">'+esc(MAN.err)+'</div>';
+  h+='</div></div>';
+  h+='<div class="hgrid" style="grid-template-columns:1fr 1fr"><div class="hp"><div class="hsec">보유 종목 <span class="hmute">누르면 매도 주문으로 연결</span></div>';
+  var rows=[];(d&&d.us||[]).forEach(function(x){rows.push({sym:x.sym,name:x.name,market:'US',ex:'AUTO',qty:x.qty,price:x.price,pct:x.pct});});(d&&d.holdings||[]).forEach(function(x){rows.push({sym:x.code,name:x.name,market:'KR',ex:'KRX',qty:x.qty,price:x.price,pct:x.pct});});
+  h+=rows.length?rows.map(function(x){return '<div class="hrow" data-mhold=\''+esc(JSON.stringify({sym:x.sym,name:x.name,market:x.market,ex:x.ex,qty:x.qty}))+'\'><b>'+esc(x.sym)+'</b><span class="num">'+x.qty+'주</span><span class="num">'+mFmt(x.market,x.price)+'</span><span class="num '+pCls(x.pct)+'">'+pPct(x.pct)+'</span></div>';}).join(''):'<div class="hmute">보유 종목 없음</div>';
+  if(d)h+='<div class="hmute" style="margin-top:10px">국내 예수금 '+won(d.cash)+'원 · 총평가 '+won(d.total)+'원</div>';
+  h+='</div><div class="hp"><div class="hsec">내 주문 기록 <button type="button" class="ghost" id="manRef">새로고침</button></div>';
+  h+=T.length?'<div style="overflow-x:auto"><table style="min-width:420px"><thead><tr><th class="l">시각</th><th class="l">종목</th><th class="l">구분</th><th>수량</th><th class="l">상태</th></tr></thead><tbody>'+T.slice(-12).reverse().map(function(t){return '<tr><td class="l num">'+esc((t.ts||'').slice(5,16))+'</td><td class="l"><b>'+esc(t.sym)+'</b></td><td class="l"><b class="'+(t.side==='buy'?'hu':'hd')+'">'+(t.side==='buy'?'매수':'매도')+'</b></td><td class="num">'+esc(t.qty)+'</td><td class="l '+(t.status==='실패'?'hd':'')+'">'+esc(t.status)+(t.reason==='수동 주문'?' <span class="hmute">수동</span>':'')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="hmute">기록 없음</div>';
+  h+='</div></div></div>';
+  return h;
+}
+function manResHtml(){
+  if(!MAN.q)return '<div class="hmute">검색어를 입력하세요. 예: 삼성전자, NVDA, 005930, 테슬라</div>';
+  if(!MAN.res.length)return '<div class="hmute">검색 결과가 없습니다. 티커나 6자리 코드로도 찾아 보세요.</div>';
+  return MAN.res.map(function(x){return '<div class="hrow" style="grid-template-columns:1fr auto" data-mpick=\''+esc(JSON.stringify(x))+'\'><b>'+esc(x.sym)+' <span class="hmute">'+esc(x.name||'')+'</span></b><span class="hmute">'+(x.market==='KR'?'국내':x.ex)+'</span></div>';}).join('');
+}
+function manLiveLoad(){mApi('/api/paper/live').then(function(j){MAN.live=j;if(tab==='man'&&!MAN.confirm)render();}).catch(function(e){MAN.err=String(e.message||e);if(tab==='man')render();});}
+function manPick(x){
+  MAN.sel=x;MAN.quote=null;MAN.bars=null;MAN.err='';MAN.msg='';MAN.confirm=false;MAN.limit='';
+  MAN.recent=[x].concat(MAN.recent.filter(function(r){return !(r.sym===x.sym&&r.market===x.market);})).slice(0,6);try{localStorage.setItem('manRecent',JSON.stringify(MAN.recent));}catch(e){}
+  render();
+  mApi('/api/paper/quote?sym='+encodeURIComponent(x.sym)+'&market='+x.market+'&ex='+encodeURIComponent(x.ex||'AUTO')).then(function(j){MAN.quote=j;MAN.sel.ex=j.ex;MAN.limit=String(j.last);render();})
+   .catch(function(e){MAN.err=String(e.message||e);render();});
+  var ys=x.market==='KR'?x.sym:x.sym;
+  mApi('/api/chart?s='+encodeURIComponent(ys)+'&range=6mo&interval=1d').then(function(j){
+    var r=j.chart&&j.chart.result&&j.chart.result[0];if(!r)return;var q=r.indicators.quote[0],ts=r.timestamp||[],b=[];
+    ts.forEach(function(t,i){if(q.close[i]==null||q.open[i]==null)return;var d=new Date(t*1000+9*36e5).toISOString().slice(0,10).replace(/-/g,'');b.push([d,q.open[i],q.high[i],q.low[i],q.close[i],q.volume[i]||0]);});
+    MAN.bars=b;render();}).catch(function(){});
+}
+function manEst(){var e=document.getElementById('manEst');if(!e||!MAN.sel||!MAN.quote)return;var q=+MAN.qty||0,p=MAN.sel.market==='KR'?MAN.quote.last:(+MAN.limit||MAN.quote.last);e.textContent='예상 금액 '+mFmt(MAN.sel.market,q*p);}
+function bindMan(){
+  if(!window.SERVER_MODE)return;
+  var root=document.querySelector('.hts');if(!root)return;
+  var qi=document.getElementById('manQ');
+  if(qi){qi.oninput=function(){MAN.q=qi.value.trim();clearTimeout(MAN.tm);var my=++MAN.t;MAN.tm=setTimeout(function(){
+      if(!MAN.q){MAN.res=[];var r0=document.getElementById('manRes');if(r0)r0.innerHTML=manResHtml();return;}
+      mApi('/api/paper/search?q='+encodeURIComponent(MAN.q)).then(function(j){if(my!==MAN.t)return;MAN.res=j.items||[];var r=document.getElementById('manRes');if(r)r.innerHTML=manResHtml();}).catch(function(){});},300);};}
+  var qy=document.getElementById('manQty');if(qy)qy.oninput=function(){MAN.qty=qy.value;manEst();};
+  var lm=document.getElementById('manLim');if(lm)lm.oninput=function(){MAN.limit=lm.value;manEst();};
+  manEst();
+  root.onclick=function(e){
+    var t=e.target.closest('[data-mpick],[data-mhold],[data-mside],[data-mqty],[data-mlim],#manGo,#manOk,#manNo,#manRef');if(!t)return;
+    if(t.dataset.mpick){manPick(JSON.parse(t.dataset.mpick));return;}
+    if(t.dataset.mhold){var x=JSON.parse(t.dataset.mhold);manPick({sym:x.sym,name:x.name,market:x.market,ex:x.ex});MAN.side='sell';MAN.qty=String(x.qty);return;}
+    if(t.dataset.mside){MAN.side=t.dataset.mside;MAN.confirm=false;MAN.msg='';MAN.err='';render();return;}
+    if(t.dataset.mqty){MAN.qty=t.dataset.mqty;render();return;}
+    if(t.dataset.mlim!==undefined&&MAN.quote){var p=MAN.quote.last*(1+(+t.dataset.mlim)/100);MAN.limit=p.toFixed(2);render();return;}
+    if(t.id==='manRef'){manLiveLoad();return;}
+    if(t.id==='manNo'){MAN.confirm=false;render();return;}
+    if(t.id==='manGo'){var q=Math.floor(+MAN.qty);if(!(q>=1)){MAN.err='수량을 1 이상으로 입력해 주세요';render();return;}MAN.qty=String(q);MAN.err='';MAN.msg='';MAN.confirm=true;render();return;}
+    if(t.id==='manOk'&&!MAN.busy){
+      MAN.busy=true;render();
+      mApi('/api/paper/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sym:MAN.sel.sym,market:MAN.sel.market,ex:MAN.sel.ex,side:MAN.side,qty:+MAN.qty,limit:+MAN.limit||0})})
+       .then(function(j){MAN.busy=false;MAN.confirm=false;MAN.msg='주문이 접수되었습니다 (주문번호 '+j.odno+')';render();setTimeout(manLiveLoad,1500);})
+       .catch(function(e){MAN.busy=false;MAN.confirm=false;MAN.err='주문 실패: '+String(e.message||e);render();setTimeout(manLiveLoad,800);});}
+  };
+  if(!MAN.live&&!MAN.busy&&!MAN.tried){MAN.tried=true;manLiveLoad();}
 }
 
 function route(){var h=location.hash.replace('#','');if(PAGE==='orders'){tab='oh';if(S)render();return;}if(h==='oh'){location.replace('orders.html');return;}tab=TABS.some(function(x){return x[0]===h;})?h:'dash';if(S)render();}
