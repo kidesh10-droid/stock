@@ -1688,6 +1688,44 @@ function bindAd(){adInit();var $g=function(i){return document.getElementById(i);
   Array.prototype.forEach.call(document.querySelectorAll('[data-admap]'),function(s){s.onchange=function(){S.adMap[AD.keys[+s.getAttribute('data-admap')]]=s.value;save();render();};});}
 /* ===== 단타 규칙 백테스트 (일봉 기반) ===== */
 var BT={busy:false,msg:'',res:null,data:{},cfg:{sym:'TQQQ',range:'2y',cost:0.25,ma1:5,ma2:20,stop:5,take:0,hold:5,k:0.5}};
+/* 종목명 → 코드 변환 (내장 목록 + 야후 검색) */
+var BT_DICT=[
+['삼성전자','005930.KS'],['삼성전자우','005935.KS'],['SK하이닉스','000660.KS'],['LG에너지솔루션','373220.KS'],['삼성바이오로직스','207940.KS'],['현대차','005380.KS'],['현대자동차','005380.KS'],['기아','000270.KS'],['셀트리온','068270.KS'],['네이버','035420.KS'],['NAVER','035420.KS'],['카카오','035720.KS'],['POSCO홀딩스','005490.KS'],['포스코홀딩스','005490.KS'],['KB금융','105560.KS'],['신한지주','055550.KS'],['삼성SDI','006400.KS'],['LG화학','051910.KS'],['삼성물산','028260.KS'],['현대모비스','012330.KS'],['하나금융지주','086790.KS'],['우리금융지주','316140.KS'],['메리츠금융지주','138040.KS'],['기업은행','024110.KS'],['삼성생명','032830.KS'],['삼성화재','000810.KS'],['삼성전기','009150.KS'],['삼성중공업','010140.KS'],['한화에어로스페이스','012450.KS'],['한화오션','042660.KS'],['HD현대중공업','329180.KS'],['HD한국조선해양','009540.KS'],['두산에너빌리티','034020.KS'],['두산로보틱스','454910.KS'],['크래프톤','259960.KS'],['포스코퓨처엠','003670.KS'],['카카오뱅크','323410.KS'],['LG전자','066570.KS'],['SK이노베이션','096770.KS'],['SK텔레콤','017670.KS'],['KT','030200.KS'],['한국전력','015760.KS'],['한미반도체','042700.KS'],['하이브','352820.KS'],['엔씨소프트','036570.KS'],['넷마블','251270.KS'],['현대건설','000720.KS'],['대한항공','003490.KS'],['현대글로비스','086280.KS'],['이마트','139480.KS'],['아모레퍼시픽','090430.KS'],['LG생활건강','051900.KS'],['고려아연','010130.KS'],['금양','001570.KS'],['코스모신소재','005070.KS'],
+['에코프로','086520.KQ'],['에코프로비엠','247540.KQ'],['알테오젠','196170.KQ'],['HLB','028300.KQ'],['엘앤에프','066970.KQ'],['에이피알','278470.KQ'],['리노공업','058470.KQ'],['펄어비스','263750.KQ'],['에스엠','041510.KQ'],['JYP엔터','035900.KQ'],['와이지엔터','122870.KQ'],['삼천당제약','000250.KQ'],['레인보우로보틱스','277810.KQ'],['클래시스','214150.KQ'],['휴젤','145020.KQ'],['파마리서치','214450.KQ'],['솔브레인','357780.KQ'],['이오테크닉스','039030.KQ'],['동진쎄미켐','005290.KQ'],['원익IPS','240810.KQ'],['주성엔지니어링','036930.KQ'],['티씨케이','064760.KQ'],['피에스케이','319660.KQ'],
+['KODEX200','069500.KS'],['KODEX레버리지','122630.KS'],['KODEX인버스','114800.KS'],['KODEX200선물인버스2X','252670.KS'],['KODEX코스닥150레버리지','233740.KS'],['TIGER나스닥100','133690.KS'],['TIGER미국S&P500','360750.KS'],['KODEX미국나스닥100TR','379810.KS'],
+['테슬라','TSLA'],['엔비디아','NVDA'],['애플','AAPL'],['마이크로소프트','MSFT'],['구글','GOOGL'],['알파벳','GOOGL'],['아마존','AMZN'],['메타','META'],['넷플릭스','NFLX'],['AMD','AMD'],['팔란티어','PLTR'],['브로드컴','AVGO'],['인텔','INTC'],['마이크론','MU'],['코인베이스','COIN'],['마이크로스트래티지','MSTR'],['로빈후드','HOOD'],['아이온큐','IONQ'],['리게티','RGTI'],['슈퍼마이크로','SMCI'],['퀄컴','QCOM'],['어도비','ADBE'],['세일즈포스','CRM'],['TSMC','TSM'],['비자','V'],['마스터카드','MA'],['월마트','WMT'],['코카콜라','KO'],['디즈니','DIS'],['보잉','BA'],['엑슨모빌','XOM'],['일라이릴리','LLY'],['노보노디스크','NVO'],['우버','UBER'],['에어비앤비','ABNB'],['스노우플레이크','SNOW'],['크라우드스트라이크','CRWD'],['로켓랩','RKLB'],['리비안','RIVN'],['니오','NIO'],['ARM','ARM'],
+['TQQQ','TQQQ'],['SQQQ','SQQQ'],['SOXL','SOXL'],['SOXS','SOXS'],['QQQ','QQQ'],['SPY','SPY']];
+function btNorm(s){return String(s).toLowerCase().replace(/[\s.\-_·&]/g,'');}
+function btResolve(q){q=String(q||'').trim();if(!q)return {none:true};
+  if(/^\d{6}$/.test(q))return {sym:q+'.KS',alt:q+'.KQ'};
+  var n=btNorm(q),ex=BT_DICT.filter(function(d){return btNorm(d[0])===n||btNorm(d[1])===n;});
+  if(ex.length)return {sym:ex[0][1],name:ex[0][0]};
+  if(/^[A-Za-z0-9.\-=^]{1,15}$/.test(q)&&/[A-Za-z]/.test(q)&&!/^[a-z]{4,}$/.test(q))return {sym:q.toUpperCase()};
+  var pa=[],seen={};BT_DICT.forEach(function(d){if(btNorm(d[0]).indexOf(n)>=0&&!seen[d[1]]){seen[d[1]]=1;pa.push(d);}});
+  if(pa.length===1)return {sym:pa[0][1],name:pa[0][0]};
+  if(pa.length>1)return {cands:pa.slice(0,10)};
+  return {};}
+function btNameOf(sym){var f=BT_DICT.filter(function(d){return d[1]===sym;});return f.length?f[0][0]:(BT.names&&BT.names[sym])||'';}
+async function btSearch(q){var u='https://query1.finance.yahoo.com/v1/finance/search?q='+encodeURIComponent(q)+'&quotesCount=8&newsCount=0&lang=ko-KR&region=KR';
+  var tries=[u,'https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u)];
+  for(var i=0;i<tries.length;i++){try{var ac=new AbortController(),tm=setTimeout(function(){ac.abort();},8000);var r=await fetch(tries[i],{cache:'no-store',signal:ac.signal});clearTimeout(tm);if(!r.ok)continue;var j=await r.json();
+      var qs=(j&&j.quotes||[]).filter(function(x){return x.symbol&&(x.quoteType==='EQUITY'||x.quoteType==='ETF');});
+      if(qs.length){BT.names=BT.names||{};return qs.slice(0,8).map(function(x){var nm=x.shortname||x.longname||x.symbol;BT.names[x.symbol]=nm;return [nm,x.symbol];});}}catch(e){}}
+  return [];}
+async function btGo(){var c=BT.cfg;BT.cands=null;BT.msg='';BT.busy=true;render();
+  var rs=btResolve(c.sym);
+  if(rs.none){BT.busy=false;BT.msg='종목명이나 코드를 입력하세요';render();return;}
+  if(rs.cands){BT.busy=false;BT.cands=rs.cands;BT.msg='여러 종목이 있습니다. 아래에서 고르세요.';render();return;}
+  if(!rs.sym){var fd=await btSearch(c.sym);
+    if(!fd.length){BT.busy=false;BT.msg='"'+c.sym+'" 종목을 찾지 못했습니다. 종목명을 다르게 쓰거나 6자리 코드(예: 005930) 또는 미국 티커(예: TSLA)를 입력하세요.';BT.res=null;render();return;}
+    if(fd.length>1){BT.busy=false;BT.cands=fd;BT.msg='검색 결과입니다. 아래에서 고르세요.';render();return;}
+    rs={sym:fd[0][1],name:fd[0][0]};}
+  var D=await btFetch(rs.sym,c.range);if(!D&&rs.alt){rs.sym=rs.alt;D=await btFetch(rs.sym,c.range);}
+  BT.busy=false;
+  if(!D){BT.msg='시세 데이터를 불러오지 못했습니다. 종목을 확인하거나 잠시 후 다시 시도하세요.';BT.res=null;render();return;}
+  var P={cost:+c.cost||0,ma1:Math.max(2,Math.round(c.ma1)||5),ma2:Math.max(3,Math.round(c.ma2)||20),stop:+c.stop||0,take:+c.take||0,hold:Math.round(c.hold)||0,k:+c.k||0.5};if(P.ma1>=P.ma2){BT.msg='단기 이평은 장기 이평보다 작아야 합니다';render();return;}
+  var N=D.c.length,tr=btRun(D,P),mid=Math.floor((60+N)/2),bhMdd=0,peak=0;for(var i=60;i<N;i++){if(D.c[i]>peak)peak=D.c[i];var dd=D.c[i]/peak-1;if(dd<bhMdd)bhMdd=dd;}
+  BT.res={sym:rs.sym,name:rs.name||btNameOf(rs.sym),N:N,from:D.t[60],to:D.t[N-1],t:D.t,st:{ma:btStat(tr.ma,D,mid),pb:btStat(tr.pb,D,mid),vb:btStat(tr.vb,D,mid)},bh:D.c[N-1]/D.o[60]-1,bhMdd:bhMdd};render();}
 function btInit(){if(!S)return;if(S.btCfg&&!BT.loaded){Object.assign(BT.cfg,S.btCfg);}BT.loaded=true;}
 async function btFetch(sym,range){var key=sym+'|'+range;if(BT.data[key])return BT.data[key];var tries=liveUrls(sym,range,'1d');
   for(var i=0;i<tries.length;i++){try{var ac=new AbortController(),tm=setTimeout(function(){ac.abort();},12000);var r=await fetch(tries[i],{cache:'no-store',signal:ac.signal});clearTimeout(tm);if(!r.ok)continue;var j=await r.json();var res=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!res||!res.timestamp)continue;var q=res.indicators&&res.indicators.quote&&res.indicators.quote[0];if(!q)continue;
@@ -1725,13 +1763,13 @@ function btPct(v,d){return v==null?'—':(v>=0?'+':'')+(v*100).toFixed(d==null?1
 function vBt(){btInit();var c=BT.cfg,h='';
   var inp=function(k,w,lab){return '<label class="fld"><span>'+lab+'</span><input data-btc="'+k+'" value="'+esc(c[k])+'" style="width:'+w+'px"></label>';};
   h+='<div class="card"><h2>단타 규칙 백테스트 <span class="sub">후보 규칙 3가지를 과거 일봉 데이터로 돌려 비교합니다</span></h2><div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">'
-   +inp('sym',110,'종목 코드')+'<label class="fld"><span>기간</span><select data-btc="range">'+[['1y','1년'],['2y','2년'],['5y','5년']].map(function(o){return '<option value="'+o[0]+'"'+(c.range===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'
+   +'<label class="fld"><span>종목명 또는 코드</span><input data-btc="sym" list="btNames" value="'+esc(c.sym)+'" placeholder="예: 삼성전자, 테슬라, 005930" style="width:170px"></label><datalist id="btNames">'+BT_DICT.map(function(d){return '<option value="'+esc(d[0])+'">';}).join('')+'</datalist>'+'<label class="fld"><span>기간</span><select data-btc="range">'+[['1y','1년'],['2y','2년'],['5y','5년']].map(function(o){return '<option value="'+o[0]+'"'+(c.range===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'
    +inp('cost',70,'왕복 비용(%)')+inp('stop',60,'손절(%)')+inp('take',60,'익절(%, 0=없음)')+inp('hold',60,'최대 보유일')+inp('ma1',50,'단기 이평')+inp('ma2',50,'장기 이평')+inp('k',50,'돌파 계수 k')
    +'<button type="button" id="btRun"'+(BT.busy?' disabled':'')+'>'+(BT.busy?'계산 중…':'백테스트 실행')+'</button></div>'
-   +'<p class="note">종목 코드는 TQQQ, SOXL 같은 미국 티커나 005930.KS(코스피), 247540.KQ(코스닥) 형식입니다. 왕복 비용은 수수료·세금·슬리피지를 합친 값으로, 미국 ETF는 0.2~0.3%, 국내 주식은 매도세 때문에 0.3% 안팎부터 시작해 보세요.</p>'
-   +(BT.msg?'<p class="note err">'+esc(BT.msg)+'</p>':'')+'</div>';
+   +'<p class="note">종목명(삼성전자, 테슬라), 6자리 국내 코드(005930), 미국 티커(TQQQ) 모두 입력할 수 있습니다. 목록에 없는 이름은 검색해서 후보를 보여 줍니다. 왕복 비용은 수수료·세금·슬리피지를 합친 값으로, 미국 ETF는 0.2~0.3%, 국내 주식은 매도세 때문에 0.3% 안팎부터 시작해 보세요.</p>'
+   +(BT.msg?'<p class="note err">'+esc(BT.msg)+'</p>':'')+(BT.cands?'<div class="row" style="gap:6px;flex-wrap:wrap">'+BT.cands.map(function(d,i){return '<button type="button" data-btpick="'+i+'">'+esc(d[0])+' ('+esc(d[1])+')</button>';}).join('')+'</div>':'')+'</div>';
   var R=BT.res;
-  if(R){h+='<div class="card"><h2>결과 <span class="sub">'+esc(R.sym)+' · '+esc(R.from)+' ~ '+esc(R.to)+' ('+R.N+'거래일)</span></h2><div class="scroll"><table><thead><tr><th>규칙</th><th>거래 수</th><th>승률</th><th>평균 이익</th><th>평균 손실</th><th>손익비</th><th>누적 수익률</th><th>전반 / 후반</th><th>최대 낙폭</th><th>평균 보유일</th><th>자산 곡선</th></tr></thead><tbody>'
+  if(R){h+='<div class="card"><h2>결과 <span class="sub">'+esc(R.name?R.name+' ':'')+esc(R.sym)+' · '+esc(R.from)+' ~ '+esc(R.to)+' ('+R.N+'거래일)</span></h2><div class="scroll"><table><thead><tr><th>규칙</th><th>거래 수</th><th>승률</th><th>평균 이익</th><th>평균 손실</th><th>손익비</th><th>누적 수익률</th><th>전반 / 후반</th><th>최대 낙폭</th><th>평균 보유일</th><th>자산 곡선</th></tr></thead><tbody>'
      +['ma','pb','vb'].map(function(k){var s=R.st[k];return '<tr><td><b>'+BT_NAMES[k]+'</b></td><td class="num">'+s.n+'</td><td class="num">'+(s.n?(s.win*100).toFixed(0)+'%':'—')+'</td><td class="num">'+btPct(s.aw,2)+'</td><td class="num">'+btPct(s.al,2)+'</td><td class="num">'+(s.pf==null?'—':s.pf.toFixed(2))+'</td><td class="num"><b>'+btPct(s.tot)+'</b></td><td class="num">'+btPct(s.h1,0)+' / '+btPct(s.h2,0)+'</td><td class="num">'+btPct(s.mdd)+'</td><td class="num">'+(s.n?s.hold.toFixed(1):'—')+'</td><td>'+btEq(s.eqs)+'</td></tr>';}).join('')
      +'<tr><td><b>그냥 보유</b></td><td colspan="5" class="sub">비교 기준 (사서 계속 들고 있을 때)</td><td class="num"><b>'+btPct(R.bh)+'</b></td><td></td><td class="num">'+btPct(R.bhMdd)+'</td><td></td><td></td></tr></tbody></table></div>'
      +'<p class="note">'+['ma','pb','vb'].map(function(k){var s=R.st[k];return s.n<20?BT_NAMES[k]+'은(는) 거래가 '+s.n+'건뿐이라 결과를 믿기 어렵습니다.':'';}).filter(Boolean).join(' ')+'</p></div>';
@@ -1740,13 +1778,10 @@ function vBt(){btInit();var c=BT.cfg,h='';
   h+='<div class="card"><p class="note"><b>이 결과를 읽을 때 꼭 알아 둘 점</b><br>· <b>일봉 기준</b>입니다. 분봉으로 하루에 여러 번 사고파는 단타와는 다릅니다. 이 표는 "이 규칙의 방향이 과거에 돈이 됐는가"를 거르는 1차 체로만 쓰세요. 분 단위 검증은 증권사 시세를 받아 따로 해야 합니다.<br>· 체결 가정: 이동평균·눌림목은 신호 다음 날 시가, 손절·익절은 가격에 닿으면 그 가격(갭이면 시가), 변동성 돌파는 돌파가에 체결되고 그날 종가에 청산합니다. 실제로는 이보다 불리하게 체결될 수 있습니다.<br>· <b>전반/후반</b> 수익률은 기간을 반으로 나눈 결과입니다. 한쪽만 좋으면 우연이거나 시장 상황에 기댄 규칙일 가능성이 큽니다. 두 구간 모두 좋은 규칙만 후보로 보세요.<br>· 숫자를 바꿔 가며 가장 좋은 값을 찾으면 과거에만 맞는 규칙(과최적화)이 되기 쉽습니다. 과거 성과는 미래를 보장하지 않습니다.<br>· 이 도구는 투자 권유가 아니라 규칙을 검증하는 용도입니다.</p></div>';
   return h;}
 function bindBt(){btInit();var $g=function(i){return document.getElementById(i);};
-  Array.prototype.forEach.call(document.querySelectorAll('[data-btc]'),function(e){e.onchange=function(){var k=e.getAttribute('data-btc'),v=e.value;if(k==='sym')v=String(v).trim().toUpperCase();else if(k==='range'){}else{v=parseFloat(v);if(!(v>=0))v=BT.cfg[k];}BT.cfg[k]=v;S.btCfg=Object.assign({},BT.cfg);save();};});
-  var b=$g('btRun');if(b)b.onclick=async function(){var c=BT.cfg;if(!/^[A-Z0-9.\-=^]{1,15}$/.test(c.sym)){BT.msg='종목 코드를 확인하세요';render();return;}
-    BT.busy=true;BT.msg='';render();var D=await btFetch(c.sym,c.range);BT.busy=false;
-    if(!D){BT.msg='시세 데이터를 불러오지 못했습니다. 종목 코드를 확인하거나 잠시 후 다시 시도하세요.';BT.res=null;render();return;}
-    var P={cost:+c.cost||0,ma1:Math.max(2,Math.round(c.ma1)||5),ma2:Math.max(3,Math.round(c.ma2)||20),stop:+c.stop||0,take:+c.take||0,hold:Math.round(c.hold)||0,k:+c.k||0.5};if(P.ma1>=P.ma2){BT.msg='단기 이평은 장기 이평보다 작아야 합니다';render();return;}
-    var N=D.c.length,tr=btRun(D,P),mid=Math.floor((60+N)/2),pk=D.c[60]||D.c[0],bhMdd=0,peak=0;for(var i=60;i<N;i++){if(D.c[i]>peak)peak=D.c[i];var dd=D.c[i]/peak-1;if(dd<bhMdd)bhMdd=dd;}
-    BT.res={sym:c.sym,N:N,from:D.t[60],to:D.t[N-1],t:D.t,st:{ma:btStat(tr.ma,D,mid),pb:btStat(tr.pb,D,mid),vb:btStat(tr.vb,D,mid)},bh:D.c[N-1]/D.o[60]-1,bhMdd:bhMdd};render();};}
+  Array.prototype.forEach.call(document.querySelectorAll('[data-btc]'),function(e){e.onchange=function(){var k=e.getAttribute('data-btc'),v=e.value;if(k==='sym')v=String(v).trim();else if(k==='range'){}else{v=parseFloat(v);if(!(v>=0))v=BT.cfg[k];}BT.cfg[k]=v;S.btCfg=Object.assign({},BT.cfg);save();};});
+  var b=$g('btRun');if(b)b.onclick=function(){btGo();};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-btpick]'),function(e){e.onclick=function(){var d=BT.cands[+e.getAttribute('data-btpick')];BT.cfg.sym=d[1];BT.names=BT.names||{};BT.names[d[1]]=d[0];S.btCfg=Object.assign({},BT.cfg);save();btGo();};});
+  var inp=document.querySelector('[data-btc="sym"]');if(inp)inp.onkeydown=function(ev){if(ev.key==='Enter'){BT.cfg.sym=inp.value.trim();btGo();}};}
 var LIVE={busy:false,t:0,ok:0,fail:[],fails:0,fx:0,total:0};
 function liveSyms(){var m={};(S.watch||[]).forEach(function(w){if(/^[A-Z][A-Z.\-]{0,5}$/.test(w))m[w]=w;});S.trades.forEach(function(t){var tk=String(t.tk).toUpperCase();if(t.mkt==='US'&&/^[A-Z][A-Z.\-]{0,5}$/.test(tk))m[tk]=tk;else if(t.mkt==='CR'&&/^[A-Z]{2,6}$/.test(tk))m[tk]=tk+'-KRW';});return m;}
 async function liveOne(sym){
