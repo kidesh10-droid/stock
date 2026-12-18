@@ -70,6 +70,13 @@ def main():
                 if f:
                     t["fill_qty"] = f["qty"]; t["fill_price"] = f["price"]
                     t["status"] = "체결" if f["qty"] and f["qty"] >= t["qty"] else ("부분체결" if f["qty"] else (f["status"] or t["status"]))
+                    if f["qty"] and not t.get("notified"):
+                        t["notified"] = True
+                        try:
+                            import notify
+                            notify.send("✅ 체결 %s %s %s주 @ $%.2f" % ("매수" if t["side"] == "buy" else "매도", t["sym"], f["qty"], f["price"]))
+                        except Exception:
+                            pass
             json.dump(T, open(tp, "w"), ensure_ascii=False)
         except Exception as e:
             print("체결 조회 생략:", e)
