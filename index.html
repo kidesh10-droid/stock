@@ -2171,7 +2171,7 @@ function vPaper(){
   h+='</div>';
   if(stocks.length){
     var hm=stocks.slice().sort(function(a,b){return b.d1-a.d1;});
-    h+='<div class="hp"><div class="hsec">등락 히트맵 <span class="hmute">전일 대비 · 기준 '+esc(((PAPER.snap&&PAPER.snap.updated)||'').slice(5,16))+' 스캔 시점 · 클릭하면 차트</span></div><div class="hmap">'+hm.map(function(s){var a=Math.min(1,Math.abs(s.d1)/6),c=s.d1>=0?'240,68,82':'49,130,246';return '<div class="ht" data-sel="'+esc(s.sym)+'" style="background:rgba('+c+','+(0.10+a*0.62).toFixed(2)+')"><b>'+esc(s.sym)+'</b><span class="num">'+pPct(s.d1)+'</span></div>';}).join('')+'</div></div>';
+    h+='<div class="hp"><div class="hsec">등락 히트맵 <span class="hmute">전일 대비 · 기준 '+(function(){var u=((PAPER.snap&&PAPER.snap.updated)||''),hh=+u.slice(11,13);return (hh>=6&&hh<23)?'정규장 종가 기준 · '+esc(u.slice(5,16))+' 스캔':'장중 '+esc(u.slice(5,16))+' 스캔 시점';})()+' · 클릭하면 차트</span></div><div class="hmap">'+hm.map(function(s){var a=Math.min(1,Math.abs(s.d1)/6),c=s.d1>=0?'240,68,82':'49,130,246';return '<div class="ht" data-sel="'+esc(s.sym)+'" style="background:rgba('+c+','+(0.10+a*0.62).toFixed(2)+')"><b>'+esc(s.sym)+'</b><span class="num">'+pPct(s.d1)+'</span></div>';}).join('')+'</div></div>';
   }
   var lg=((d&&d.us_log)||[]).concat((d&&d.log)||[]);
   h+='<div class="hp"><div class="hsec">실행 로그</div><pre class="hlog">'+esc(lg.slice(-40).join('\n')||'(로그 없음)')+'</pre></div>';
