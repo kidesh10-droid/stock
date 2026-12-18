@@ -173,14 +173,53 @@ def yahoo(path):
     return cached(("y", path), 20, go)
 
 
+FAILS = {}          # ip -> [실패 시각...]
+GFAILS = []         # 전체 실패 시각
+FAIL_WINDOW = 600   # 10분
+FAIL_PER_IP = 6
+FAIL_GLOBAL = 40
+
+
+def client_ip():
+    """Tailscale Funnel 같은 프록시 뒤에서는 X-Forwarded-For 의 첫 값이 실제 접속자"""
+    if request.remote_addr in ("127.0.0.1", "::1"):
+        x = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        if x: return x
+    return request.remote_addr or "?"
+
+
+def same_origin_ok():
+    org = request.headers.get("Origin")
+    if not org: return True
+    oh = org.split("://", 1)[-1]
+    return oh in {request.host, request.headers.get("X-Forwarded-Host", "")}
+
+
 @app.before_request
 def auth():
     if request.path == "/health":
         return None
+    now = time.time()
+    ip = client_ip()
+    GFAILS[:] = [t for t in GFAILS if now - t < FAIL_WINDOW]
+    FAILS[ip] = [t for t in FAILS.get(ip, []) if now - t < FAIL_WINDOW]
+    if len(FAILS[ip]) >= FAIL_PER_IP or len(GFAILS) >= FAIL_GLOBAL:
+        return Response("로그인 시도가 너무 많습니다. 10분 뒤에 다시 시도해 주세요", 429, {"Retry-After": "600"})
     a = request.authorization
     ok = a and a.type == "basic" and hmac.compare_digest(a.username or "", USER) and hmac.compare_digest(a.password or "", PASS)
     if not ok:
+        if a:  # 비밀번호를 입력했는데 틀린 경우만 실패로 센다 (처음 로그인창이 뜨는 요청은 제외)
+            FAILS[ip].append(now); GFAILS.append(now); time.sleep(1.0)
         return Response("로그인이 필요합니다", 401, {"WWW-Authenticate": 'Basic realm="dashboard"'})
+    FAILS.pop(ip, None)
+
+
+@app.after_request
+def sec_headers(r):
+    r.headers.setdefault("X-Content-Type-Options", "nosniff")
+    r.headers.setdefault("X-Frame-Options", "DENY")
+    r.headers.setdefault("Referrer-Policy", "no-referrer")
+    return r
 
 
 @app.route("/health")
@@ -235,8 +274,7 @@ def need_paper_header():
     """다른 사이트에서 몰래 보내는 요청(CSRF) 차단: 직접 만든 헤더와 같은 출처만 허용"""
     if request.headers.get("X-Paper") != "1":
         return jresp({"error": "허용되지 않은 요청"}, 403)
-    org = request.headers.get("Origin")
-    if org and org.split("://", 1)[-1] != request.host:
+    if not same_origin_ok():
         return jresp({"error": "허용되지 않은 출처"}, 403)
     return None
 
@@ -397,6 +435,12 @@ except Exception as _e:  # noqa: BLE001
 @app.route("/index.html")
 def index():
     return page("index.html")
+
+
+@app.route("/video.html")
+@app.route("/video")
+def video_page():
+    return page("video.html")
 
 
 @app.route("/orders.html")

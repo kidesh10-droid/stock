@@ -17,7 +17,7 @@ def J(d, code=200):
 def guard():
     if request.headers.get("X-Paper") != "1": return J({"error": "허용되지 않은 요청"}, 403)
     org = request.headers.get("Origin")
-    if org and org.split("://", 1)[-1] != request.host: return J({"error": "허용되지 않은 출처"}, 403)
+    if org and org.split("://", 1)[-1] not in {request.host, request.headers.get("X-Forwarded-Host", "")}: return J({"error": "허용되지 않은 출처"}, 403)
     return None
 
 
