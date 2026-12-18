@@ -85,29 +85,94 @@ def flatten(dry):
         except Exception as e:
             log("청산 실패 %s %s" % (sym, e)); tg("⚠️ 청산 실패 %s: %s" % (sym, str(e)[:100])); rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason="당일 청산", odno="", status="실패", err=str(e)[:120])
 
-def report():
-    try: T = json.load(open(TRADES))
-    except Exception: T = []
-    today = datetime.date.today().isoformat()
-    now = datetime.datetime.now()
-    # 새벽에 실행되면 전날 밤부터의 기록도 포함
-    from_ts = (now - datetime.timedelta(hours=14)).strftime("%Y-%m-%d %H:%M:%S")
-    R = [t for t in T if t.get("ts", "") >= from_ts]
-    lines = ["📋 모의 미국 단기매매 일일 요약 (%s)" % today, "주문 %d건 (체결 %d / 실패 %d)" % (len(R), sum(1 for t in R if t.get("status") in ("체결", "부분체결")), sum(1 for t in R if t.get("status") == "실패"))]
-    for t in R[-15:]:
-        px = ("$%.2f" % t["fill_price"]) if t.get("fill_price") else ("$%s 지정" % t.get("limit"))
-        lines.append("- %s %s %s주 %s [%s]" % ("매수" if t["side"] == "buy" else "매도", t["sym"], t["qty"], px, t.get("status", "")))
+LEDGER = os.path.join(HERE, "data", "pnl_ledger.json")
+
+def _won(n): return "%s%s원" % ("+" if n > 0 else ("-" if n < 0 else ""), format(abs(int(round(n))), ","))
+def _usd(n): return "%s$%s" % ("+" if n > 0 else ("-" if n < 0 else ""), format(abs(n), ",.2f"))
+
+def _ledger(key, val):
+    try: L = json.load(open(LEDGER))
+    except Exception: L = {}
+    L[key] = val
+    json.dump(L, open(LEDGER, "w"), ensure_ascii=False, indent=1)
+    return L
+
+def kr_section():
+    """국장: 계좌 총평가 - 초기 1,000만원 = 누적, 오늘 보유손익."""
+    import kis
+    d = kis.balance()
+    o2 = (d.get("output2") or [{}])[0]
+    tot = float(o2.get("tot_evlu_amt") or 0)
+    hold = [h for h in (d.get("output1") or []) if int(h.get("hldg_qty") or 0) > 0]
+    lines = ["🇰🇷 국장 (모의)"]
+    if hold:
+        for h in hold:
+            lines.append("- %s %s주 평가손익 %s (%.1f%%)" % (h["prdt_name"], h["hldg_qty"], _won(float(h["evlu_pfls_amt"])), float(h["evlu_pfls_rt"])))
+    else:
+        lines.append("- 보유 종목 없음")
+    cum = tot - 10000000 if tot else 0
+    lines.append("총평가 %s원 / 누적손익 %s (초기 1,000만원 대비)" % (format(int(tot), ","), _won(cum)))
+    return lines, cum
+
+def us_section(R):
+    try: F = us.fills(3)
+    except Exception: F = {}
+    est = False
+    pos = {}
+    for t in R:
+        if t.get("status") == "실패": continue
+        f = F.get(str(t.get("odno", "")).lstrip("0"))
+        if f and f["qty"] > 0: q, px = f["qty"], f["price"]
+        else: q, px, est = int(t["qty"]), float(t["limit"]), True
+        p = pos.setdefault(t["sym"], {"bq": 0, "bc": 0.0, "sq": 0, "sc": 0.0})
+        if t["side"] == "buy": p["bq"] += q; p["bc"] += q * px
+        else: p["sq"] += q; p["sc"] += q * px
+    wins = loss = 0.0; lines = ["🇺🇸 미장 (모의, 달러)"]
+    for sym, p in pos.items():
+        m = min(p["bq"], p["sq"])
+        if m <= 0:
+            lines.append("- %s 매수 %d주 (미청산)" % (sym, p["bq"])); continue
+        pnl = (p["sc"] / p["sq"] - p["bc"] / p["bq"]) * m
+        tag = "익절 ✅" if pnl > 0 else ("손절 ❌" if pnl < 0 else "본전")
+        if pnl > 0: wins += pnl
+        else: loss += pnl
+        lines.append("- %s %s %s (%d주)" % (sym, tag, _usd(pnl), m))
+    net = wins + loss
+    lines.append("익절 합계 %s / 손절 합계 %s / 순손익 %s" % (_usd(wins), _usd(loss), _usd(net)))
+    if est: lines.append("※ 체결가 조회 실패 종목은 지정가 기준 추정치")
     try:
         d = us.balance()
         hold = [h for h in (d.get("output1") or []) if int(float(h.get("ovrs_cblc_qty") or 0)) > 0]
         lines.append("남은 보유: " + (", ".join("%s %s주" % (h["ovrs_pdno"], int(float(h["ovrs_cblc_qty"]))) for h in hold) if hold else "없음"))
-    except Exception:
-        pass
+    except Exception: pass
+    return lines, net
+
+def report(kr_only=False):
+    now = datetime.datetime.now(); today = now.date().isoformat()
+    lines = ["📋 모의투자 마감 결과 (%s)" % today]
+    cum_us = 0.0; cum_kr = 0.0
+    if not kr_only:
+        try: T = json.load(open(TRADES))
+        except Exception: T = []
+        from_ts = (now - datetime.timedelta(hours=14)).strftime("%Y-%m-%d %H:%M:%S")
+        R = [t for t in T if t.get("ts", "") >= from_ts]
+        lines.append("미장 주문 %d건 (실패 %d)" % (len(R), sum(1 for t in R if t.get("status") == "실패")))
+        try:
+            l, net = us_section(R); lines += l
+            try: L = json.load(open(LEDGER))
+            except Exception: L = {}
+            L2 = _ledger("us_" + today, net); cum_us = sum(v for k, v in L2.items() if k.startswith("us_"))
+            lines.append("미장 누적 손익 %s" % _usd(cum_us))
+        except Exception as e: lines.append("미장 집계 실패: %s" % str(e)[:80])
+    try:
+        l, cum_kr = kr_section(); lines += l
+    except Exception as e: lines.append("국장 집계 실패: %s" % str(e)[:80])
     tg("\n".join(lines)); print("\n".join(lines))
 
 
 if __name__ == "__main__":
     dry = "--dry" in sys.argv
-    if "--report" in sys.argv: report()
+    if "--report-kr" in sys.argv: report(True)
+    elif "--report" in sys.argv: report()
     elif "--flatten" in sys.argv: flatten(dry)
     else: run_orders(dry)
