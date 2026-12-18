@@ -6,6 +6,8 @@ import requests
 from flask import Flask, request, Response
 
 BOT_DIR = os.environ.get("BOT_DIR", "/root/bot")
+from dotenv import load_dotenv  # noqa: E402
+load_dotenv(os.path.join(BOT_DIR, ".env"))
 DASH_DIR = os.environ.get("DASH_DIR", "/root/dash")
 HOST = os.environ.get("DASH_HOST", "127.0.0.1")
 PORT = int(os.environ.get("DASH_PORT", "8080"))
