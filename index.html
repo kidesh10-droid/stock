@@ -1707,7 +1707,7 @@ function btResolve(q){q=String(q||'').trim();if(!q)return {none:true};
   return {};}
 function btNameOf(sym){var f=BT_DICT.filter(function(d){return d[1]===sym;});return f.length?f[0][0]:(BT.names&&BT.names[sym])||'';}
 async function btSearch(q){var u='https://query1.finance.yahoo.com/v1/finance/search?q='+encodeURIComponent(q)+'&quotesCount=8&newsCount=0&lang=ko-KR&region=KR';
-  var tries=[u,'https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u)];
+  var tries=(window.SERVER_MODE?['/api/search?q='+encodeURIComponent(q)]:[]).concat([u,'https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u)]);
   for(var i=0;i<tries.length;i++){try{var ac=new AbortController(),tm=setTimeout(function(){ac.abort();},8000);var r=await fetch(tries[i],{cache:'no-store',signal:ac.signal});clearTimeout(tm);if(!r.ok)continue;var j=await r.json();
       var qs=(j&&j.quotes||[]).filter(function(x){return x.symbol&&(x.quoteType==='EQUITY'||x.quoteType==='ETF');});
       if(qs.length){BT.names=BT.names||{};return qs.slice(0,8).map(function(x){var nm=x.shortname||x.longname||x.symbol;BT.names[x.symbol]=nm;return [nm,x.symbol];});}}catch(e){}}
@@ -1785,8 +1785,7 @@ function bindBt(){btInit();var $g=function(i){return document.getElementById(i);
 var LIVE={busy:false,t:0,ok:0,fail:[],fails:0,fx:0,total:0};
 function liveSyms(){var m={};(S.watch||[]).forEach(function(w){if(/^[A-Z][A-Z.\-]{0,5}$/.test(w))m[w]=w;});S.trades.forEach(function(t){var tk=String(t.tk).toUpperCase();if(t.mkt==='US'&&/^[A-Z][A-Z.\-]{0,5}$/.test(tk))m[tk]=tk;else if(t.mkt==='CR'&&/^[A-Z]{2,6}$/.test(tk))m[tk]=tk+'-KRW';});return m;}
 async function liveOne(sym){
-  var u='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?interval=1d&range=5d';
-  var tries=[u,'https://corsproxy.io/?'+encodeURIComponent(u),'https://api.allorigins.win/raw?url='+encodeURIComponent(u)];
+  var tries=liveUrls(sym,'5d','1d');
   for(var i=0;i<tries.length;i++){try{var r=await fetch(tries[i],{cache:'no-store'});if(!r.ok)continue;var j=await r.json();var m=j&&j.chart&&j.chart.result&&j.chart.result[0]&&j.chart.result[0].meta;if(m&&m.regularMarketPrice>0)return m.regularMarketPrice;}catch(e){}}
   return 0;}
 var MKT={};
@@ -1821,7 +1820,7 @@ async function fxFetch(){
   for(var i=0;i<urls.length;i++){try{var r=await fetch(urls[i],{cache:'no-store'});if(!r.ok)continue;var j=await r.json();var v=j&&((j.rates&&j.rates.KRW)||(j.usd&&j.usd.krw));if(v>500&&v<3000)return +v;}catch(e){}}return 0;}
 function liveUrls(sym,range,interval){
   var u='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?interval='+interval+'&range='+range,out=[];
-  var b=S.set.api?String(S.set.api).replace(/\/+$/,''):((typeof location!=='undefined'&&/pages\.dev$/.test(location.hostname||''))?'':null);
+  var b=S.set.api?String(S.set.api).replace(/\/+$/,''):((typeof location!=='undefined'&&(window.SERVER_MODE||/pages\.dev$/.test(location.hostname||'')))?'':null);
   if(b!==null)out.push(b+'/api/chart?s='+encodeURIComponent(sym)+'&range='+range+'&interval='+interval);
   out.push(u,'https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u));return out;}
 async function liveFull(sym){
