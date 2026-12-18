@@ -11,17 +11,17 @@
 <style>
 /* Layout idea: investment ledger with the same tab structure as the ad ledger the user showed. Soft blue-grey canvas, white cards, Korean convention: red = gain, blue = loss. */
 :root{
-  --bg:#0b0c10; --bg2:#0b0c10; --surface:#14151b; --ink:#eef0f4; --muted:#8a8f9e; --line:#23252f;
-  --accent:#6ea2ff; --pos:#ff5a67; --neg:#5b9bff; --warn:#f0b866; --soft:#1a1c24; --zebra:#14151b; --brass:#c9a35b;
-  --pri:#3b82f6; --pri-ink:#ffffff; --shadow:none;
-  --font-body:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; --font-num:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
-  color-scheme:dark;
-}
-:root[data-theme="light"]{
-  --bg:#eceff3; --bg2:#eceff3; --surface:#ffffff; --ink:#0b0c10; --muted:#5d6878; --line:#dde1e8;
-  --accent:#243b6e; --pos:#d02f3a; --neg:#2459c9; --warn:#a9680f; --soft:#f3f5f8; --zebra:#ffffff; --brass:#a98443; --pri:#0b0c10; --pri-ink:#fff; --shadow:0 1px 0 rgba(15,23,38,.04);
+  --bg:#f2f4f6; --bg2:#f2f4f6; --surface:#ffffff; --ink:#191f28; --muted:#6b7684; --line:#e5e8eb;
+  --accent:#3182f6; --pos:#f04452; --neg:#3182f6; --warn:#e8590c; --soft:#f9fafb; --zebra:#ffffff; --brass:#3182f6;
+  --pri:#3182f6; --pri-ink:#ffffff; --btn:#f2f4f6; --ok:#0ca678; --bad:#e03131; --shadow:none;
   --font-body:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; --font-num:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
   color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#17171c; --bg2:#17171c; --surface:#202027; --ink:#e8eaee; --muted:#9aa0ac; --line:#33343d;
+  --accent:#6ea2ff; --pos:#ff6b78; --neg:#5b9bff; --warn:#f0b866; --soft:#2a2b33; --zebra:#202027; --brass:#6ea2ff;
+  --pri:#3182f6; --pri-ink:#ffffff; --btn:#2a2b33; --ok:#34d399; --bad:#ff6b6b;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -142,90 +142,92 @@ html{-webkit-text-size-adjust:100%}
 .cpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.fld{display:block}.fld span{display:block;font-size:12px;color:var(--mut,#667);margin-bottom:3px}.fld input,.fld textarea{box-sizing:border-box}
 .sidelink{margin-left:auto;align-self:flex-start;font-size:13.5px;font-weight:700;color:var(--accent);text-decoration:none;white-space:nowrap;padding:4px 2px}.sidelink:hover{text-decoration:underline}
 
-/* ---- 디자인 개편: 프라이빗 장부 ---- */
+/* ---- 토스풍 스킨 ---- */
 body{background:var(--bg);background-image:none;font-weight:400;letter-spacing:-0.012em}
-.top{background:#0b0c10;color:#eef0f4;border-bottom:1px solid var(--line);box-shadow:none;padding-top:16px}
-.top h1{color:#fff;font-size:20px;font-weight:650;letter-spacing:-0.03em}
-.top .sub{color:#8a8f9e}.top .sub.err{color:#ff9aa0}
-.top button{background:transparent;border-color:#2d303b;color:#d5d8e0}
-.top button:hover{border-color:#6b6f80;color:#fff}
-.top select,.top input{background:#1a1c24;border-color:#2d303b;color:#eef0f4}
-.tabs{gap:0;border-top:none;margin-top:8px}
-.tabs button{color:#8a8f9e;font-size:14px;font-weight:500;padding:12px 15px;border-bottom:2px solid transparent;background:none;min-height:0}
-.tabs button:hover{color:#fff;border-bottom-color:#3a3d4a;background:none}
-.tabs button.on{color:#fff;border-bottom-color:#fff;font-weight:650}
-main{padding-top:24px;gap:16px}
-.card{border-radius:8px;box-shadow:none;padding:20px 22px}
-.card h2{font-size:15px;font-weight:650;letter-spacing:-0.02em;margin-bottom:14px}
-.tile{border-top:1px solid var(--line);border-radius:8px;box-shadow:none;padding:16px 18px}
-.tile .k{font-size:12.5px;font-weight:500;color:var(--muted)}
-.tile .v{font-size:26px;font-weight:650;letter-spacing:-0.035em;margin-top:6px;font-variant-numeric:tabular-nums}
+.wrap{max-width:none;padding:0 32px 70px}
+.top{background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line);box-shadow:none;margin:0 -32px;padding:14px 32px 0}
+.top h1{font-size:21px;font-weight:700;letter-spacing:-0.03em;color:var(--ink)}
+.top .sub{color:var(--muted)}.top .sub.err{color:var(--bad)}
+.top button{background:var(--btn);border:none;color:var(--ink)}
+.top button:hover{background:var(--line);color:var(--ink)}
+.top select,.top input{background:var(--btn);border:none;color:var(--ink)}
+.tabs{gap:2px;border-top:none;margin-top:8px}
+.tabs button{color:var(--muted);font-size:15px;font-weight:500;padding:11px 14px;border:none;border-bottom:2px solid transparent;border-radius:0;background:none;min-height:0}
+.tabs button:hover{color:var(--ink);background:none}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:700}
+main{padding-top:22px;gap:16px}
+.card{background:var(--surface);border:none;border-radius:16px;box-shadow:none;padding:22px 24px}
+.card h2{font-size:17px;font-weight:700;letter-spacing:-0.02em;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:700}
+.tile{border:none;border-radius:16px;box-shadow:none;padding:18px 20px;background:var(--surface)}
+.tile .k{font-size:13px;font-weight:500;color:var(--muted)}
+.tile .v{font-size:26px;font-weight:700;letter-spacing:-0.035em;margin-top:6px;font-variant-numeric:tabular-nums}
 .tile .s{margin-top:4px}
-button{border-radius:6px;padding:6px 14px;font-weight:500;transition:border-color .15s,background .15s}
-button:hover{border-color:var(--ink);color:var(--ink)}
-button.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
-button.pri:hover{color:var(--pri-ink);filter:none;opacity:.88}
-input,select,textarea{border-radius:6px;padding:7px 10px}
-input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box-shadow:0 0 0 3px rgba(169,132,67,.25)}
+button{background:var(--btn);border:none;border-radius:10px;padding:8px 15px;font-weight:600;color:var(--ink);transition:background .15s}
+button:hover{background:var(--line);color:var(--ink);border:none}
+button.pri,.pri{background:var(--pri);color:var(--pri-ink);font-weight:700}
+button.pri:hover{background:var(--pri);color:var(--pri-ink);filter:brightness(.94)}
+button.ghost{background:none;color:var(--muted);padding:2px 6px;font-weight:500}
+button.ghost:hover{background:none;color:var(--accent)}
+input,select,textarea{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 11px;color:var(--ink)}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px rgba(49,130,246,.18);background:var(--surface)}
 table{border-collapse:collapse}
-th,td{padding:11px 12px;border-bottom:1px solid var(--line)}
-th{background:var(--surface);color:var(--muted);font-size:12.5px;font-weight:500;border-bottom:1px solid var(--ink)}
+th,td{padding:12px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--surface);color:var(--muted);font-size:12.5px;font-weight:500;border-bottom:1px solid var(--line)}
 tbody tr:nth-child(even) td{background:transparent}
 tbody tr:hover td{background:var(--soft)}
-tfoot td{background:transparent;border-top:1px solid var(--ink);border-bottom:none;font-weight:650}
-.pill{border-radius:4px;padding:1px 8px;background:var(--soft);color:var(--ink);font-weight:500}
-.banner{border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:6px;background:var(--soft)}
-.alert div{border-left-width:3px;border-radius:4px}
-.mt{border-radius:8px}
-ol.ana li{border-radius:8px}
-.top .sidelink{color:var(--brass)}
-.card h3{margin:0 0 10px;font-size:14px;font-weight:650;letter-spacing:-0.02em}
+tfoot td{background:transparent;border-top:2px solid var(--line);border-bottom:none;font-weight:700}
+.pill{border-radius:6px;padding:2px 9px;background:rgba(49,130,246,.1);color:var(--accent);font-weight:600}
+.banner{border:none;border-radius:12px;background:var(--soft)}
+.alert div{border-left:3px solid var(--bad);border-radius:8px;background:var(--soft)}
+.mt{border:none;border-radius:14px;background:var(--soft)}
+ol.ana li{border-radius:12px;border:none}
+.top .sidelink{color:var(--accent)}
+.theme-btn{font-size:13px;padding:6px 12px}
 @media(max-width:640px){
- .top{padding-top:12px}
+ .wrap{padding:0 12px calc(60px + env(safe-area-inset-bottom))}
+ .top{margin:0 -12px;padding:12px 12px 0}
  .top h1{font-size:18px}
- .tabs{background:#0b0c10;border-top:1px solid #23252f;border-bottom:none;box-shadow:none}
- .tabs button{padding:12px 12px;font-size:14px}
- .card{border-radius:8px;padding:14px}
- .tile{padding:12px 13px}.tile .v{font-size:19px}
+ .tabs{background:var(--surface);border-top:1px solid var(--line);border-bottom:none;box-shadow:none;margin:0 -12px;padding:0 6px}
+ .tabs button{padding:12px 11px;font-size:14px}
+ .card{border-radius:14px;padding:16px}
+ .tile{padding:13px 14px}.tile .v{font-size:20px}
 }
-
-/* ---- HTS 화면 ---- */
-.hts{background:#0b0c10;color:#eef0f4;border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px}
-.hts b{font-weight:650}.hmute{color:#8a8f9e;font-size:12.5px}
-.hu{color:#ff5d69}.hd{color:#5b9bff}
+/* ---- 모의 거래(HTS) 화면 ---- */
+.hts{display:flex;flex-direction:column;gap:14px;color:var(--ink)}
+.hts b{font-weight:700}.hmute{color:var(--muted);font-size:12.5px}
+.hu{color:var(--pos)}.hd{color:var(--neg)}
 .hbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
-.hbtn{background:transparent;border:1px solid #2d303b;color:#c9cdd8;border-radius:6px;padding:4px 12px;min-height:0}
-.hbtn:hover{border-color:var(--brass);color:#fff}
-.hsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.hsum div{background:#14151b;border:1px solid #23252f;border-radius:6px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
-.hsum span{color:#8a8f9e;font-size:12px}.hsum b{font-size:19px;letter-spacing:-0.03em}
-.hgrid{display:grid;grid-template-columns:290px minmax(0,1fr) 300px;gap:12px;align-items:start}
-.hp{background:#14151b;border:1px solid #23252f;border-radius:6px;padding:12px;min-width:0}
-.htabs{display:flex;gap:4px;margin-bottom:8px;border-bottom:1px solid #23252f;padding-bottom:8px}
-.htabs button{background:none;border:none;color:#8a8f9e;padding:4px 10px;border-radius:4px;min-height:0;font-size:13.5px}
-.htabs button:hover{color:#fff;border:none}.htabs button.on{background:#262833;color:#fff;font-weight:650}
-.htabs.sm{border:none;margin:6px 0}
+.hbtn{padding:5px 13px;font-size:13px}
+.hsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.hsum div{background:var(--surface);border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:3px}
+.hsum span{color:var(--muted);font-size:12.5px}.hsum b{font-size:21px;letter-spacing:-0.035em}
+.hgrid{display:grid;grid-template-columns:320px minmax(0,1fr) 320px;gap:14px;align-items:start}
+.hp{background:var(--surface);border-radius:16px;padding:18px 20px;min-width:0}
+.htabs{display:flex;gap:4px;margin-bottom:8px}
+.htabs button{background:none;color:var(--muted);padding:6px 12px;border-radius:8px;font-size:14px;font-weight:600}
+.htabs button:hover{background:var(--soft);color:var(--ink)}.htabs button.on{background:var(--ink);color:var(--surface)}
+.htabs.sm{margin:8px 0}
 .hlist{display:flex;flex-direction:column}
-.hrow{display:grid;grid-template-columns:62px 1fr 64px 62px;gap:6px;align-items:center;padding:7px 6px;border-bottom:1px solid #1d1f28;cursor:pointer;font-size:13.5px}
-.hrow:hover{background:#1a1c24}.hrow.on{background:#262833}
+.hrow{display:grid;grid-template-columns:64px 1fr 66px 62px;gap:6px;align-items:center;padding:10px 8px;border-radius:10px;cursor:pointer;font-size:14px}
+.hrow:hover{background:var(--soft)}.hrow.on{background:var(--soft)}
 .hrow span{text-align:right}
 .hhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
-.hstat{display:flex;gap:16px;flex-wrap:wrap;color:#8a8f9e;font-size:12.5px;margin-top:4px}.hstat b{color:#eef0f4;margin-left:3px}
-.hsec{font-weight:650;margin-bottom:8px;font-size:14px}
-.hord{padding:8px 0;border-bottom:1px solid #1d1f28;font-size:13px;cursor:pointer}.hord .hmute{margin-top:2px;line-height:1.45}
-.hmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:5px}
-.ht{border-radius:5px;padding:7px 8px;display:flex;flex-direction:column;cursor:pointer;font-size:12.5px;color:#fff}
-.ht span{font-size:12px;opacity:.92}
-.hlog{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;margin:0;color:#a9afbd;font-family:ui-monospace,Menlo,Consolas,monospace}
-@media(max-width:1100px){.hgrid{grid-template-columns:1fr}}
-
+.hstat{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:6px}.hstat b{color:var(--ink);margin-left:3px}
+.hsec{font-weight:700;margin-bottom:8px;font-size:16px}
+.hord{padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px;cursor:pointer}.hord .hmute{margin-top:3px;line-height:1.5}
+.hmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.ht{border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;cursor:pointer;font-size:13px;color:var(--ink)}
+.ht span{font-size:12px}
+.hlog{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;margin:0;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace}
+@media(max-width:1200px){.hgrid{grid-template-columns:1fr}}
 /* ---- 폼 격자화 / 대시보드 레이아웃 ---- */
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .fld span{color:var(--muted);font-size:12.5px}
 .card:has(>label.f),form:has(>label.f){display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-items:end}
 .card:has(>label.f)>*:not(label.f),form:has(>label.f)>*:not(label.f):not(button):not(input[type=hidden]){grid-column:1/-1}
 .card:has(>label.f)>button,form:has(>label.f)>button{justify-self:start}
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr);gap:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr);gap:0;background:var(--surface);border:none;border-radius:16px;overflow:hidden}
 .hero .hm{padding:22px 26px;border-right:1px solid var(--line)}
 .hero .hk{color:var(--muted);font-size:13px}
 .hero .hv{font-size:38px;font-weight:700;letter-spacing:-0.04em;line-height:1.15;margin-top:6px;font-variant-numeric:tabular-nums}
@@ -238,23 +240,27 @@ ol.ana li{border-radius:8px}
 .dash{display:flex;flex-direction:column;gap:16px}
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
 .dmain,.dside{display:flex;flex-direction:column;gap:16px;min-width:0}
-.dside{position:sticky;top:112px}
+.dside{position:sticky;top:120px}
 @media(max-width:1100px){.hero{grid-template-columns:1fr}.hero .hm{border-right:none;border-bottom:1px solid var(--line)}.dgrid{grid-template-columns:1fr}.dside{position:static}}
 @media(max-width:640px){.hero .hv{font-size:30px}.hero .hm{padding:16px}.hero .hs>div{padding:12px 14px}.hero .hs b{font-size:16px}}
 </style>
 </head>
 <body>
+<script>try{var _t=localStorage.getItem("theme");if(_t==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
 <div class="wrap">
  <div class="top">
   <div class="title">
    <div><h1>주식 투자 장부</h1><div class="sub" id="status">불러오는 중</div><div class="sub" id="autoNote"></div></div>
-   <div class="bar" id="monthNav"></div>
+   <div class="bar" id="monthNav"></div><button type="button" class="theme-btn" id="themeBtn">어두운 화면</button>
    <a id="sideLink" class="sidelink" href="orders.html"></a>
   </div>
   <nav class="tabs" id="tabs" aria-label="화면 선택"></nav>
  </div>
  <main id="main"></main>
 </div>
+<script>(function(){var b=document.getElementById("themeBtn");if(!b)return;function cur(){return document.documentElement.getAttribute("data-theme")==="dark";}
+function sync(){b.textContent=cur()?"밝은 화면":"어두운 화면";}sync();
+b.onclick=function(){try{if(cur()){document.documentElement.removeAttribute("data-theme");localStorage.setItem("theme","light");}else{document.documentElement.setAttribute("data-theme","dark");localStorage.setItem("theme","dark");}}catch(e){}sync();if(window.render)try{render();}catch(e){}};})();</script>
 <script>
 (function(){
 'use strict';
@@ -912,7 +918,7 @@ function mk(id,cfg){if(typeof Chart==='undefined')return;var c=document.getEleme
   cfg.options.plugins=cfg.options.plugins||{};cfg.options.plugins.legend=cfg.options.plugins.legend||{labels:{color:ink}};
   cfg.options.scales=cfg.options.scales||{};
   Object.keys(cfg.options.scales).forEach(function(k){var s=cfg.options.scales[k];s.ticks=Object.assign({color:mu},s.ticks||{});s.grid=Object.assign({color:line},s.grid||{});});
-  try{if(window.Chart){Chart.defaults.color='#8a8f9e';Chart.defaults.borderColor='#23252f';}charts[id]=new Chart(c,cfg);}catch(e){}}
+  try{if(window.Chart){var _cs=getComputedStyle(document.documentElement);Chart.defaults.color=_cs.getPropertyValue('--muted').trim()||'#6b7684';Chart.defaults.borderColor=_cs.getPropertyValue('--line').trim()||'#e5e8eb';}charts[id]=new Chart(c,cfg);}catch(e){}}
 function drawCharts(){
   var pos=css('--pos'),neg=css('--neg'),acc=css('--accent'),warn=css('--warn');
   var k=function(x){return (x/10000).toLocaleString('ko-KR')+'만';};
@@ -1470,7 +1476,7 @@ function vAlert(){alInit();var perm=(window.Notification&&Notification.permissio
    +'<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">'+(perm==='granted'?'<span class="sub">✅ 브라우저 알림 켜짐</span>':perm==='denied'?'<span class="sub err">브라우저 알림이 차단돼 있습니다 (주소창 자물쇠에서 허용)</span>':perm==='unsupported'?'':'<button type="button" class="ghost" id="alPerm">브라우저 알림 켜기</button>')+'<button type="button" class="ghost" id="alTest">알림 소리 시험</button></div></div>';
   var L=S.alerts;h+='<div class="card"><h2>내 알림 <span class="sub">'+(alertsOn()?'확인 중 · 1분마다 시세를 가져와 비교':'켜진 알림 없음')+'</span></h2><div class="scroll"><table><thead><tr><th>종목</th><th>조건</th><th>현재가</th><th>상태</th><th></th></tr></thead><tbody>'
    +(L.map(function(a,i){var q=ALQ[a.sym]||MKT[a.sym];var cur=q&&q.p>0?String(q.p)+(q.prev>0?' ('+((q.p-q.prev)/q.prev*100>=0?'+':'')+((q.p-q.prev)/q.prev*100).toFixed(2)+'%)':''):'—';
-     var st=a.on?'<b style="color:#34d399">감시 중</b>':(a.hit?'발동 '+new Date(a.hit).toLocaleString('ko-KR'):'꺼짐');
+     var st=a.on?'<b style="color:var(--ok)">감시 중</b>':(a.hit?'발동 '+new Date(a.hit).toLocaleString('ko-KR'):'꺼짐');
      return '<tr><td>'+esc(a.name||a.sym)+' <span class="sub">'+esc(a.sym)+'</span></td><td>'+esc(alDesc(a))+(a.rep?' · 반복':'')+'</td><td class="num">'+esc(cur)+'</td><td>'+st+'</td><td><button type="button" class="ghost" data-altog="'+i+'">'+(a.on?'끄기':'다시 켜기')+'</button> <button type="button" class="ghost" data-aldel="'+i+'">삭제</button></td></tr>';}).join('')||'<tr><td colspan="5" class="sub">알림이 없습니다</td></tr>')+'</tbody></table></div></div>';
   h+='<div class="card"><h2>알림 기록</h2>'+((S.alertLog||[]).length?'<ul style="margin:0;padding-left:18px">'+S.alertLog.map(function(x){return '<li>'+esc(new Date(x.t).toLocaleString('ko-KR'))+' · '+esc(x.m)+'</li>';}).join('')+'</ul>':'<p class="sub">아직 없습니다</p>')+'</div>'
    +'<div class="card"><p class="note"><b>알아 둘 점</b><br>· 이 페이지(탭)가 <b>열려 있는 동안만</b> 확인합니다. 닫으면 알림이 오지 않습니다. 탭은 다른 창 뒤에 있어도 되지만, 컴퓨터가 절전 상태면 멈춥니다.<br>· 시세는 약 1분마다 가져오는 방식이라 초 단위 실시간이 아니고, 종목에 따라 몇 분 지연될 수 있습니다(특히 국내 종목).<br>· 이 기능은 알림만 하고 주문은 하지 않습니다. 매수·매도는 직접 하세요.</p></div>';
@@ -1768,7 +1774,7 @@ function vAd(){adInit();var c=S.adCfg,rep=S.adRep,h='';
      +'<div class="row" style="gap:18px;flex-wrap:wrap">'
      +'<div><div class="sub">입력한 매출 (부가세 포함)</div><div style="font-size:20px;font-weight:700">'+slFmt(R.sales)+'</div></div>'
      +'<div><div class="sub">원가</div><div style="font-size:20px;font-weight:700">− '+slFmt(R.cogs)+'</div></div><div><div class="sub">광고비</div><div style="font-size:20px;font-weight:700">− '+slFmt(R.cost)+'</div></div>'
-     +'<div><div class="sub">이익 (매출 − 원가 − 광고비)</div><div style="font-size:20px;font-weight:700;color:'+(R.profit>=0?'#34d399':'#ff6b6b')+'">'+(R.profit>=0?'':'−')+slFmt(Math.abs(R.profit))+'</div></div>'
+     +'<div><div class="sub">이익 (매출 − 원가 − 광고비)</div><div style="font-size:20px;font-weight:700;color:'+(R.profit>=0?'var(--ok)':'var(--bad)')+'">'+(R.profit>=0?'':'−')+slFmt(Math.abs(R.profit))+'</div></div>'
      +'<div><div class="sub">매출 대비 광고비</div><div style="font-size:20px;font-weight:700">'+(ratio==null?'—':ratio.toFixed(1)+'%')+'</div></div>'
      +'<div><div class="sub">실제 광고수익률 (입력매출÷광고비)</div><div style="font-size:20px;font-weight:700">'+(R.cost>0?(R.sales/R.cost*100).toFixed(0)+'%':'—')+'</div></div>'
      +'<div><div class="sub">쿠팡 표시 전환매출 · 광고수익률</div><div style="font-size:20px;font-weight:700">'+slFmt(R.conv)+' · '+(R.cost>0?(R.conv/R.cost*100).toFixed(0)+'%':'—')+'</div></div></div>'
@@ -1778,7 +1784,7 @@ function vAd(){adInit();var c=S.adCfg,rep=S.adRep,h='';
     h+='<div class="card"><h2>품목별 광고비 대조 <span class="sub">광고 품목에 내 전표의 품목을 연결하면 품목별 이익이 나옵니다</span></h2><div class="scroll"><table><thead><tr><th>광고 품목</th><th>노출</th><th>클릭</th><th>광고비</th><th>쿠팡 전환매출</th><th>연결한 전표 품목</th><th>입력 매출</th><th>원가</th><th>이익</th><th>광고비율</th></tr></thead><tbody>'
      +(R.rows.map(function(r,k){var opts='<option value="">(연결 안 함)</option>'+R.sold.map(function(s){return '<option value="'+esc(s)+'"'+(r.link===s?' selected':'')+'>'+esc(s)+'</option>';}).join('');var pr=r.rev-r.cogs-r.cost;
        return '<tr><td title="'+esc(r.i.name)+'">'+esc(adShort(r.i.name))+'</td><td class="num">'+slFmt(r.i.imp)+'</td><td class="num">'+slFmt(r.i.clk)+'</td><td class="num">'+slFmt(r.cost)+'</td><td class="num">'+slFmt(r.conv)+'</td>'
-        +'<td><select data-admap="'+k+'" style="max-width:170px">'+opts+'</select>'+(r.auto?' <span class="sub">자동</span>':'')+'</td><td class="num">'+slFmt(r.rev)+'</td><td class="num">'+slFmt(r.cogs)+'</td><td class="num" style="color:'+(pr>=0?'#34d399':'#ff6b6b')+'">'+(r.link?(pr<0?'−':'')+slFmt(Math.abs(pr)):'—')+'</td><td class="num">'+(r.link&&r.rev>0?(r.cost/r.rev*100).toFixed(1)+'%':'—')+'</td></tr>';}).join('')||'<tr><td colspan="10" class="sub">표시할 광고 품목이 없습니다</td></tr>')
+        +'<td><select data-admap="'+k+'" style="max-width:170px">'+opts+'</select>'+(r.auto?' <span class="sub">자동</span>':'')+'</td><td class="num">'+slFmt(r.rev)+'</td><td class="num">'+slFmt(r.cogs)+'</td><td class="num" style="color:'+(pr>=0?'var(--ok)':'var(--bad)')+'">'+(r.link?(pr<0?'−':'')+slFmt(Math.abs(pr)):'—')+'</td><td class="num">'+(r.link&&r.rev>0?(r.cost/r.rev*100).toFixed(1)+'%':'—')+'</td></tr>';}).join('')||'<tr><td colspan="10" class="sub">표시할 광고 품목이 없습니다</td></tr>')
      +'<tr style="font-weight:700"><td>합계</td><td class="num">'+slFmt(R.imp)+'</td><td class="num">'+slFmt(R.clk)+'</td><td class="num">'+slFmt(R.cost)+'</td><td class="num">'+slFmt(R.conv)+'</td><td></td><td class="num">'+slFmt(R.sales)+'</td><td class="num">'+slFmt(R.cogs)+'</td><td class="num">'+(R.profit<0?'−':'')+slFmt(Math.abs(R.profit))+'</td><td class="num">'+(R.sales>0?(R.cost/R.sales*100).toFixed(1)+'%':'—')+'</td></tr></tbody></table></div>'
      +'<p class="note">합계 행의 입력 매출은 광고와 연결하지 않은 전표까지 포함한 <b>기간 전체 매출</b>입니다. 행별 입력 매출은 연결한 품목만 더한 값이라 합과 다를 수 있습니다.</p></div>';}
   h+='<div class="card"><p class="note"><b>계산 기준</b><br>· 이익 = 매출 전표의 매출(<b>부가세 포함</b>) − 원가(개당 원가×수량) − 광고비 입니다. <b>쿠팡 판매 수수료, 배송비, 포장비는 빼지 않았습니다.</b> 필요하면 원가에 포함해서 입력하세요.<br>· 쿠팡 광고비는 부가세 별도라서, 보고서 금액에 <b>10%를 자동으로 더해 포함가</b>로 계산합니다(위 설정에서 바꿀 수 있습니다).<br>· 광고 품목과 전표 품목의 이름이 달라서 자동으로 못 맞춘 곳은 품목 칸에서 직접 선택하세요. 선택은 저장됩니다.<br>· 1일 전환매출은 광고 클릭 후 1일 안에 생긴 매출이고, 쿠팡이 알려 주는 값이라 내가 입력한 매출과 다를 수 있습니다.</p></div>';
@@ -2070,15 +2076,15 @@ function pCls(x){return x>0?'hu':x<0?'hd':'';}
 function pPct(x){return (x>0?'+':'')+(+x).toFixed(2)+'%';}
 function pChart(s,n){
   var B=(s.bars||[]).slice(-Math.max(n+20,n)),all=B,bars=B.slice(-n);
-  if(bars.length<3)return '<div class="hmute" style="padding:40px 0;text-align:center">일봉 데이터가 아직 없습니다. 서버에서 스캔을 다시 돌려 주세요.</div>';
+  if(bars.length<3)return '<div class="hmute" style="padding:40px 0;text-align:center">일봉 데이터가 아직 없습니다. 서버에서 python us_scan.py 를 실행하면 차트가 나옵니다.</div>';
   var W=860,PH=300,VH=70,G=14,H=PH+G+VH+22,hi=-1e18,lo=1e18,vm=0,i;
   bars.forEach(function(b){hi=Math.max(hi,b[2]);lo=Math.min(lo,b[3]);vm=Math.max(vm,b[5]);});
   var pad=(hi-lo)*0.06||1;hi+=pad;lo-=pad;
   var st=W/bars.length,cw=Math.max(2,st*0.62),X=function(k){return k*st+st/2;},Y=function(p){return 8+(hi-p)/(hi-lo)*(PH-16);};
   var g='';
-  for(i=0;i<=4;i++){var pv=lo+(hi-lo)*i/4,yy=Y(pv);g+='<line x1="0" x2="'+W+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="#23252f" stroke-width="1"/><text x="'+(W-4)+'" y="'+(yy-3).toFixed(1)+'" text-anchor="end" fill="#8a8f9e" font-size="11">'+pFmt(pv)+'</text>';}
+  for(i=0;i<=4;i++){var pv=lo+(hi-lo)*i/4,yy=Y(pv);g+='<line x1="0" x2="'+W+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'" style="stroke:var(--line)" stroke-width="1"/><text x="'+(W-4)+'" y="'+(yy-3).toFixed(1)+'" text-anchor="end" style="fill:var(--muted)" font-size="11">'+pFmt(pv)+'</text>';}
   bars.forEach(function(b,k){
-    var up=b[4]>=b[1],c=up?'#ff5d69':'#5b9bff',x=X(k),yo=Y(b[1]),yc=Y(b[4]),yh=Y(b[2]),yl=Y(b[3]);
+    var up=b[4]>=b[1],c=up?'#f04452':'#3182f6',x=X(k),yo=Y(b[1]),yc=Y(b[4]),yh=Y(b[2]),yl=Y(b[3]);
     g+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+yh.toFixed(1)+'" y2="'+yl.toFixed(1)+'" stroke="'+c+'"/>';
     g+='<rect x="'+(x-cw/2).toFixed(1)+'" y="'+Math.min(yo,yc).toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+Math.max(1,Math.abs(yo-yc)).toFixed(1)+'" fill="'+c+'"/>';
     var vh=vm?b[5]/vm*VH:0;
@@ -2090,7 +2096,7 @@ function pChart(s,n){
     if(pts.length>1)g+='<polyline fill="none" stroke="'+m[1]+'" stroke-width="1.4" points="'+pts.join(' ')+'"/>';
   });
   var d0=bars[0][0]||'',d1=bars[bars.length-1][0]||'';
-  g+='<text x="2" y="'+(H-4)+'" fill="#8a8f9e" font-size="11">'+d0+'</text><text x="'+(W-2)+'" y="'+(H-4)+'" text-anchor="end" fill="#8a8f9e" font-size="11">'+d1+'</text>';
+  g+='<text x="2" y="'+(H-4)+'" style="fill:var(--muted)" font-size="11">'+d0+'</text><text x="'+(W-2)+'" y="'+(H-4)+'" text-anchor="end" style="fill:var(--muted)" font-size="11">'+d1+'</text>';
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">'+g+'</svg>';
 }
 function vPaper(){
@@ -2105,11 +2111,11 @@ function vPaper(){
   }
   if(!PAPER.sel&&stocks.length){var t=stocks.slice().sort(function(a,b){return b.atr10-a.atr10;})[0];PAPER.sel=t.sym;}
   var sel=stocks.filter(function(s){return s.sym===PAPER.sel;})[0];
-  var rk={up:['상승률',function(a,b){return b.d1-a.d1;}],dn:['하락률',function(a,b){return a.d1-b.d1;}],vol:['거래대금',function(a,b){return b.bars[b.bars.length-1][5]*b.last-a.bars[a.bars.length-1][5]*a.last;}],atr:['변동성',function(a,b){return b.atr10-a.atr10;}]};
-  var list=stocks.filter(function(s){return s.bars&&s.bars.length;}).sort(rk[PAPER.rank][1]).slice(0,14);
+  var rk={up:['상승률',function(a,b){return b.d1-a.d1;}],dn:['하락률',function(a,b){return a.d1-b.d1;}],vol:['거래대금',function(a,b){var f=function(x){return x.bars&&x.bars.length?x.bars[x.bars.length-1][5]*x.last:0;};return f(b)-f(a);}],atr:['변동성',function(a,b){return b.atr10-a.atr10;}]};
+  var list=stocks.sort(rk[PAPER.rank][1]).slice(0,14);
   h+='<div class="hgrid">';
   h+='<div class="hp"><div class="htabs">'+Object.keys(rk).map(function(k){return '<button type="button" data-rank="'+k+'" class="'+(PAPER.rank===k?'on':'')+'">'+rk[k][0]+'</button>';}).join('')+'</div>';
-  h+='<div class="hlist">'+(list.length?list.map(function(s){var lv=s.bars[s.bars.length-1];var r2=PAPER.rank==='vol'?'$'+pVol(lv[5]*s.last):PAPER.rank==='atr'?'변동 '+s.atr10.toFixed(1)+'%':pVol(lv[5]);return '<div class="hrow'+(s.sym===PAPER.sel?' on':'')+'" data-sel="'+esc(s.sym)+'"><b>'+esc(s.sym)+'</b><span class="num">'+pFmt(s.last)+'</span><span class="num '+pCls(s.d1)+'">'+pPct(s.d1)+'</span><span class="hmute num">'+r2+'</span></div>';}).join(''):'<div class="hmute">스캔 데이터 대기 중</div>')+'</div></div>';
+  h+='<div class="hlist">'+(list.length?list.map(function(s){var lv=s.bars&&s.bars.length?s.bars[s.bars.length-1]:null;var r2=PAPER.rank==='atr'?'변동 '+s.atr10.toFixed(1)+'%':(lv?(PAPER.rank==='vol'?'$'+pVol(lv[5]*s.last):pVol(lv[5])):'—');return '<div class="hrow'+(s.sym===PAPER.sel?' on':'')+'" data-sel="'+esc(s.sym)+'"><b>'+esc(s.sym)+'</b><span class="num">'+pFmt(s.last)+'</span><span class="num '+pCls(s.d1)+'">'+pPct(s.d1)+'</span><span class="hmute num">'+r2+'</span></div>';}).join(''):'<div class="hmute">스캔 데이터 대기 중</div>')+'</div></div>';
   h+='<div class="hp">';
   if(sel){
     var n=PAPER.n;
@@ -2130,7 +2136,7 @@ function vPaper(){
   h+='</div></div>';
   if(stocks.length){
     var hm=stocks.slice().sort(function(a,b){return b.d1-a.d1;});
-    h+='<div class="hp"><div class="hsec">등락 히트맵 <span class="hmute">전일 대비 · 클릭하면 차트</span></div><div class="hmap">'+hm.map(function(s){var a=Math.min(1,Math.abs(s.d1)/6),c=s.d1>=0?'255,93,105':'91,155,255';return '<div class="ht" data-sel="'+esc(s.sym)+'" style="background:rgba('+c+','+(0.12+a*0.7).toFixed(2)+')"><b>'+esc(s.sym)+'</b><span class="num">'+pPct(s.d1)+'</span></div>';}).join('')+'</div></div>';
+    h+='<div class="hp"><div class="hsec">등락 히트맵 <span class="hmute">전일 대비 · 클릭하면 차트</span></div><div class="hmap">'+hm.map(function(s){var a=Math.min(1,Math.abs(s.d1)/6),c=s.d1>=0?'240,68,82':'49,130,246';return '<div class="ht" data-sel="'+esc(s.sym)+'" style="background:rgba('+c+','+(0.10+a*0.62).toFixed(2)+')"><b>'+esc(s.sym)+'</b><span class="num">'+pPct(s.d1)+'</span></div>';}).join('')+'</div></div>';
   }
   var lg=((d&&d.us_log)||[]).concat((d&&d.log)||[]);
   h+='<div class="hp"><div class="hsec">실행 로그</div><pre class="hlog">'+esc(lg.slice(-40).join('\n')||'(로그 없음)')+'</pre></div>';
