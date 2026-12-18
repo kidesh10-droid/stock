@@ -266,7 +266,7 @@ b.onclick=function(){try{if(cur()){document.documentElement.removeAttribute("dat
 'use strict';
 var ORD_TABS=[['api','API 등록·수집'],['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정'],['hub','바로가기']];
 var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['paper','모의 거래'],['lotto','로또 번호'],['sales','매출 전표'],['ad','쿠팡 광고'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['paper','모의 거래'],['lotto','로또 번호'],['sales','매출 전표'],['news','뉴스'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
