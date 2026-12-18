@@ -1874,20 +1874,30 @@ function vPaper(){
 
   var TR=PAPER.tr||[];
   var CUR=PAPER.cur||(PAPER.cur=(function(){try{return localStorage.getItem('plcur')||'both';}catch(e){return 'both';}})());
-  function plMoney(v,krx){var fx=num(S.set.fx)||1350,sg=v>0?'+':v<0?'-':'',u=sg+'$'+Math.abs(v).toFixed(2),k=sg+won(Math.abs(krx?v:v*fx))+'원';if(krx)return k;return CUR==='usd'?u:CUR==='krw'?k:u+' <span class="hmute">('+k+')</span>';}
-  function plCell(t){if(t.side!=='sell'||t._pl==null)return '<span class="hmute">—</span>';var v=t._pl,lb=v>0?'익절':v<0?'손절':'본전';return '<b class="'+pCls(v)+'">'+lb+' '+plMoney(v,t.ex==='KRX')+'</b>';}
+  function plMoney(v,krx,ns){var fx=num(S.set.fx)||1350,sg=ns?'':v>0?'+':v<0?'-':'',u=sg+'$'+Math.abs(v).toFixed(2),k=sg+won(Math.abs(krx?v:v*fx))+'원';if(krx)return k;return CUR==='usd'?u:CUR==='krw'?k:u+' <span class="hmute">('+k+')</span>';}
+  function plCell(t){if(t.side!=='sell'||t._pl==null)return '<span class="hmute">—</span>';var v=t._pl,lb=v>0?'익절':v<0?'손절':'본전';return '<b class="'+pCls(v)+'">'+lb+' '+plMoney(v,t.ex==='KRX')+'</b><br><span class="'+pCls(v)+'">'+pPct(t._pc||0)+'</span> <span class="hmute">비용 '+(t.ex==='KRX'?'':'-$'+(t._cost||0).toFixed(2))+'</span>';}
   h+='<div class="hp"><div class="hsec">매매 기록 <span class="hmute">모의 주문 · 최근 순</span></div>';
   if(!TR.length)h+='<div class="hmute">아직 주문 기록이 없습니다. 주문이 들어가면 여기에 쌓입니다.</div>';
   else{
-    var tdy=new Date().toISOString().slice(0,10),pos={},real=0,nOk=0,nFail=0,nAll=0;
+    var lsg=function(k,d){try{var v=localStorage.getItem(k);return v==null||v===''?d:+v;}catch(x){return d;}};
+    var FEE=lsg('plfee',0.25),FXC=lsg('plfx',0.10),RT=(FEE+FXC)/100;
+    var sessOf=function(ts){var d=new Date(String(ts||'').replace(' ','T')+'+09:00');return isNaN(d)?'':new Date(d.getTime()-7*36e5).toISOString().slice(0,10);};
+    var last='';TR.forEach(function(t){var x=sessOf(t.ts);if(x>last)last=x;});
+    var pos={},real=0,gross=0,cost=0,B=0,Sd=0,mb=0,nOk=0,nFail=0,nAll=0;
     TR.forEach(function(t){
-      var q=t.fill_qty!=null?t.fill_qty:0,px=t.fill_price||0;
-      if((t.ts||'').slice(0,10)===(new Date(Date.now()+9*36e5).toISOString().slice(0,10))){nAll++;if(t.status==='실패')nFail++;else nOk++;}
+      var q=t.fill_qty!=null?t.fill_qty:0,px=t.fill_price||0,cur=sessOf(t.ts)===last;
+      if(cur){nAll++;if(t.status==='실패')nFail++;else nOk++;}
       if(q>0&&px>0){var p=pos[t.sym]||(pos[t.sym]={q:0,c:0});
+        if(cur){if(t.side==='buy')B+=px*q;else Sd+=px*q;}
         if(t.side==='buy'){p.c=(p.c*p.q+px*q)/(p.q+q);p.q+=q;}
-        else{var m=Math.min(q,p.q);real+=(px-p.c)*m;t._pl=(px-p.c)*m;t._pm=m;p.q-=m;}}
+        else{var m=Math.min(q,p.q),g=(px-p.c)*m,c=(p.c*m+px*m)*RT;t._g=g;t._cost=c;t._pl=g-c;t._pc=m>0?(g-c)/(p.c*m)*100:0;t._pm=m;p.q-=m;
+          if(cur){real+=g-c;gross+=g;cost+=c;mb+=p.c*m;}}}
     });
-    h+='<div class="hstat" style="margin:0 0 10px"><span>오늘 주문 <b>'+nAll+'건</b></span><span>접수·체결 <b>'+nOk+'</b></span><span>실패 <b>'+nFail+'</b></span><span>확인된 실현손익(추정) <b class="'+pCls(real)+'">'+plMoney(real,false)+'</b></span><span class="hseg">'+[['both','달러+원'],['usd','달러'],['krw','원']].map(function(c){return '<button class="hsb'+(CUR===c[0]?' on':'')+'" data-cur="'+c[0]+'">'+c[1]+'</button>';}).join('')+'</span></div>';
+    var kx=num(S.set.fx)||1350;
+    h+='<div class="hstat" style="margin:0 0 6px"><span>최근 거래일 주문 <b>'+nAll+'건</b></span><span>접수·체결 <b>'+nOk+'</b></span><span>실패 <b>'+nFail+'</b></span><span class="hseg">'+[['both','달러+원'],['usd','달러'],['krw','원']].map(function(c){return '<button class="hsb'+(CUR===c[0]?' on':'')+'" data-cur="'+c[0]+'">'+c[1]+'</button>';}).join('')+'</span></div>';
+    h+='<div class="hstat" style="margin:0 0 6px"><span>총 매수 <b>'+plMoney(B,false,1)+'</b></span><span>총 매도 <b>'+plMoney(Sd,false,1)+'</b></span><span>거래 합산 <b>'+plMoney(B+Sd,false,1)+'</b></span></div>';
+    h+='<div class="hstat" style="margin:0 0 6px"><span>손익(비용 전) <b class="'+pCls(gross)+'">'+plMoney(gross,false)+'</b></span><span>수수료·환전비용(추정) <b>-$'+cost.toFixed(2)+'</b></span><span>확인된 실현손익(비용 반영) <b class="'+pCls(real)+'">'+plMoney(real,false)+'</b></span><span>수익률 <b class="'+pCls(real)+'">'+(mb>0?pPct(real/mb*100):'—')+'</b></span></div>';
+    h+='<div class="hmute" style="margin:0 0 10px;font-size:12px">비용 가정: 수수료 <input type="number" step="0.01" min="0" value="'+FEE+'" data-fee="plfee" style="width:60px"> % + 환전비용 <input type="number" step="0.01" min="0" value="'+FXC+'" data-fee="plfx" style="width:60px"> % (매수·매도 각각). 실제 증권사 조건에 맞게 바꾸세요. 환율 '+won(kx)+'원</div>';
     h+='<div style="overflow-x:auto"><table style="min-width:760px"><thead><tr><th class="l">시각</th><th class="l">종목</th><th class="l">구분</th><th>수량</th><th>지정가</th><th>체결가</th><th>손익</th><th class="l">상태</th><th class="l">판단 이유</th></tr></thead><tbody>'+TR.slice(-60).reverse().map(function(t){
       var st=t.status||'';var sc=st==='체결'?'hu':st==='실패'?'hd':'';
       return '<tr><td class="l num">'+esc((t.ts||'').slice(5,16))+'</td><td class="l"><b>'+esc(t.sym)+'</b></td><td class="l"><b class="'+(t.side==='buy'?'hu':'hd')+'">'+(t.side==='buy'?'매수':'매도')+'</b></td><td class="num">'+esc(t.qty)+'</td><td class="num">'+(t.ex==='KRX'?'시장가':'$'+pFmt(t.limit))+'</td><td class="num">'+(t.fill_price?(t.ex==='KRX'?won(t.fill_price)+'원':'$'+pFmt(t.fill_price))+(t.fill_qty!=null&&t.fill_qty<t.qty?' ('+t.fill_qty+'주)':''):'—')+'</td><td class="num">'+plCell(t)+'</td><td class="l '+sc+'">'+esc(st)+(t.err?' <span class="hmute">'+esc(t.err)+'</span>':'')+'</td><td class="l hmute" style="white-space:normal;min-width:180px">'+esc(t.reason||'')+'</td></tr>';
@@ -1911,6 +1921,7 @@ function paperLoad(){
 }
 function bindPaper(){
   var root=document.querySelector('.hts');
+  if(root)root.onchange=function(e){var t=e.target;if(t&&t.dataset&&t.dataset.fee){try{localStorage.setItem(t.dataset.fee,t.value);}catch(x){}render();}};
   if(root)root.onclick=function(e){var t=e.target.closest('[data-sel],[data-rank],[data-n],[data-cur],#paperRef');if(!t)return;
     if(t.id==='paperRef'){paperLoad();return;}
     if(t.dataset.cur){PAPER.cur=t.dataset.cur;try{localStorage.setItem('plcur',t.dataset.cur);}catch(x){}render();return;}

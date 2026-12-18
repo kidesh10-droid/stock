@@ -139,6 +139,7 @@ def kr_section():
 def us_section(R):
     try: F = us.fills(3)
     except Exception: F = {}
+    rt = (float(os.environ.get("FEE_PCT") or 0.25) + float(os.environ.get("FX_PCT") or 0.10)) / 100  # 매수·매도 각각 수수료+환전비용(가정)
     est = False
     pos = {}
     for t in R:
@@ -149,18 +150,25 @@ def us_section(R):
         p = pos.setdefault(t["sym"], {"bq": 0, "bc": 0.0, "sq": 0, "sc": 0.0})
         if t["side"] == "buy": p["bq"] += q; p["bc"] += q * px
         else: p["sq"] += q; p["sc"] += q * px
-    wins = loss = 0.0; lines = ["🇺🇸 미장 (모의, 달러)"]
+    B = sum(p["bc"] for p in pos.values()); Sd = sum(p["sc"] for p in pos.values())
+    _usdw(0)
+    lines = ["🇺🇸 미장 (모의, 달러)", "총 매수 %s / 총 매도 %s / 거래 합산 %s" % ("$%s" % format(B, ",.2f"), "$%s" % format(Sd, ",.2f"), "$%s" % format(B + Sd, ",.2f"))]
+    wins = loss = gross = cost = mb = 0.0
     for sym, p in pos.items():
         m = min(p["bq"], p["sq"])
         if m <= 0:
             lines.append("- %s 매수 %d주 (미청산)" % (sym, p["bq"])); continue
-        pnl = (p["sc"] / p["sq"] - p["bc"] / p["bq"]) * m
+        bavg = p["bc"] / p["bq"]; savg = p["sc"] / p["sq"]
+        g = (savg - bavg) * m; c = (bavg * m + savg * m) * rt; pnl = g - c
+        gross += g; cost += c; mb += bavg * m
         tag = "익절 ✅" if pnl > 0 else ("손절 ❌" if pnl < 0 else "본전")
         if pnl > 0: wins += pnl
         else: loss += pnl
-        lines.append("- %s %s %s (%d주)" % (sym, tag, _usdw(pnl), m))
+        lines.append("- %s %s %s %+.2f%% (%d주)" % (sym, tag, _usdw(pnl), pnl / (bavg * m) * 100, m))
     net = wins + loss
-    _usdw(0); lines.append("익절 합계 %s\n손절 합계 %s\n순손익 %s\n(환율 1달러=%s원 기준)" % (_usdw(wins), _usdw(loss), _usdw(net), format(int(FX[0] or 0), ",")))
+    lines.append("손익(비용 전) %s" % _usdw(gross))
+    lines.append("수수료·환전비용(추정) -$%.2f (%s)" % (cost, _won(-cost * FX[0])))
+    lines.append("익절 합계 %s\n손절 합계 %s\n순손익 %s %s\n(환율 1달러=%s원, 비용 가정 %.2f%%/건)" % (_usdw(wins), _usdw(loss), _usdw(net), ("수익률 %+.2f%%" % (net / mb * 100)) if mb else "", format(int(FX[0] or 0), ","), rt * 100))
     if est: lines.append("※ 체결가 조회 실패 종목은 지정가 기준 추정치")
     try:
         d = us.balance()
