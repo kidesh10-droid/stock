@@ -1,7 +1,7 @@
 """대시보드 서버: 정적 페이지 + 시세 API(/api/chart, /api/search).
 국내 종목(6자리 코드)은 한국투자증권 API로, 그 밖의 종목은 서버가 직접 야후에서 받아 같은 형식으로 돌려줍니다.
 증권사 키는 서버(.env)에만 있고 브라우저로 나가지 않습니다."""
-import os, sys, re, time, json, hmac, threading, datetime as dt
+import os, sys, re, time, json, csv, hmac, threading, datetime as dt
 import requests
 from flask import Flask, request, Response
 
@@ -69,32 +69,78 @@ def kr_price(code):
     return cached(("p", code), 20, go)
 
 
+def _fetch_range(code, start, end):
+    rows = {}
+    cur = end
+    for _ in range(45):
+        if cur < start:
+            break
+        d = kis_call(DAILY_PATH, "FHKST03010100", {
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
+            "FID_INPUT_DATE_1": start.strftime("%Y%m%d"), "FID_INPUT_DATE_2": cur.strftime("%Y%m%d"),
+            "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"})
+        if d.get("rt_cd") != "0":
+            raise RuntimeError("%s %s" % (d.get("msg_cd"), d.get("msg1")))
+        out = [r for r in (d.get("output2") or []) if r.get("stck_bsop_date")]
+        if not out:
+            break
+        for r in out:
+            rows[r["stck_bsop_date"]] = {k: r[k] for k in ("stck_bsop_date", "stck_oprc", "stck_hgpr", "stck_lwpr", "stck_clpr", "acml_vol")}
+        od = dt.datetime.strptime(min(r["stck_bsop_date"] for r in out), "%Y%m%d").date()
+        if od <= start:
+            break
+        cur = od - dt.timedelta(days=1)
+    return rows
+
+
+def _read_csv(path):
+    rows = {}
+    if os.path.exists(path):
+        try:
+            for r in csv.DictReader(open(path)):
+                rows[r["date"]] = {"stck_bsop_date": r["date"], "stck_oprc": r["open"], "stck_hgpr": r["high"],
+                                   "stck_lwpr": r["low"], "stck_clpr": r["close"], "acml_vol": r["volume"]}
+        except Exception:
+            rows = {}
+    return rows
+
+
+def _write_csv(path, rows):
+    tmp = path + ".tmp"
+    with open(tmp, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["date", "open", "high", "low", "close", "volume"])
+        for k in sorted(rows):
+            r = rows[k]
+            w.writerow([k, r["stck_oprc"], r["stck_hgpr"], r["stck_lwpr"], r["stck_clpr"], r["acml_vol"]])
+    os.replace(tmp, path)
+
+
 def kr_daily(code, days):
+    """저장해 둔 일봉(data/daily_코드.csv)을 먼저 쓰고, 최근 구간만 증권사 API로 보충합니다."""
     def go():
         end = dt.date.today()
         start = end - dt.timedelta(days=days)
-        rows = {}
-        cur = end
-        for _ in range(45):
-            if cur < start:
-                break
-            d = kis_call(DAILY_PATH, "FHKST03010100", {
-                "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
-                "FID_INPUT_DATE_1": start.strftime("%Y%m%d"), "FID_INPUT_DATE_2": cur.strftime("%Y%m%d"),
-                "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"})
-            if d.get("rt_cd") != "0":
-                raise RuntimeError("%s %s" % (d.get("msg_cd"), d.get("msg1")))
-            out = [r for r in (d.get("output2") or []) if r.get("stck_bsop_date")]
-            if not out:
-                break
-            for r in out:
-                rows[r["stck_bsop_date"]] = r
-            od = dt.datetime.strptime(min(r["stck_bsop_date"] for r in out), "%Y%m%d").date()
-            if od <= start:
-                break
-            cur = od - dt.timedelta(days=1)
-        return [rows[k] for k in sorted(rows)]
-    return cached(("d", code, days), 600 if days <= 100 else 6 * 3600, go)
+        path = os.path.join(BOT_DIR, "data", "daily_%s.csv" % code)
+        rows = _read_csv(path)
+        if rows:
+            first = dt.datetime.strptime(min(rows), "%Y%m%d").date()
+            last = dt.datetime.strptime(max(rows), "%Y%m%d").date()
+            if first <= start + dt.timedelta(days=10):
+                rows.update(_fetch_range(code, last, end))
+            else:
+                rows.update(_fetch_range(code, start, end))
+        else:
+            rows = _fetch_range(code, start, end)
+        if rows:
+            try:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                _write_csv(path, rows)
+            except Exception as e:
+                print("일봉 저장 실패:", str(e)[:80])
+        sk = start.strftime("%Y%m%d")
+        return [rows[k] for k in sorted(rows) if k >= sk]
+    return cached(("d", code, days), 300, go)
 
 
 def kr_chart(sym, code, rng, interval):
