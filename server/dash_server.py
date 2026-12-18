@@ -386,6 +386,13 @@ def page(name):
     return Response(html, 200, {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"})
 
 
+try:
+    from vid.api import bp as vid_bp  # 영상 만들기 탭용 API (~/bot/vid 가 있을 때만)
+    app.register_blueprint(vid_bp)
+except Exception as _e:  # noqa: BLE001
+    print("영상 API 미적용:", _e)
+
+
 @app.route("/")
 @app.route("/index.html")
 def index():
