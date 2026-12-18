@@ -159,7 +159,7 @@ html{-webkit-text-size-adjust:100%}
 'use strict';
 var ORD_TABS=[['api','API 등록·수집'],['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정'],['hub','바로가기']];
 var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['lotto','로또 번호'],['sales','매출 전표'],['ad','쿠팡 광고'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['paper','모의 거래'],['lotto','로또 번호'],['sales','매출 전표'],['ad','쿠팡 광고'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
@@ -1263,7 +1263,7 @@ function render(){
     if(sl){sl.textContent='← 주식 투자 장부로';sl.setAttribute('href','./');}}
   else{if(sl){sl.textContent='쿠팡 주문관리 →';sl.setAttribute('href','orders.html');}}
   if(PAGE!=='orders')TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
-  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,bt:vBt,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
+  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,bt:vBt,paper:vPaper,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
   if(tab==='set')document.getElementById('backup').value=JSON.stringify(S);
@@ -1309,6 +1309,7 @@ function bind(){
   if(tab==='watch')bindWatch();
   if(tab==='alert')bindAlert();
   if(tab==='bt')bindBt();
+  if(tab==='paper')bindPaper();
   if(tab==='lotto')bindLotto();
   if(tab==='sales')bindSales();
   if(tab==='ad')bindAd();
@@ -1957,6 +1958,40 @@ async function load(){
   render();
   setStatus(remote?(got?'저장된 데이터를 불러옴':'토스 화면 기준 값 표시 중. 수정하면 저장됩니다'):'이 브라우저에만 저장됨');
 }
+
+var PAPER={d:null,h:null,err:'',at:0};
+var PAPER_URL='https://raw.githubusercontent.com/kidesh10-droid/stock-status/main/';
+function vPaper(){
+  var h='<div class="card"><h2>모의 거래 (모의투자 · 가상 자금)</h2><div class="muted" style="font-size:13px">서버 봇이 올리는 상태를 읽어 보여 줍니다. 가상 계좌 기준이며 실제 투자 성과가 아닙니다. 약 5분마다 갱신.</div>';
+  h+='<div class="row" style="margin-top:8px"><button type="button" id="paperRef">새로고침</button></div></div>';
+  var d=PAPER.d;
+  if(PAPER.err)return h+'<div class="card">불러오지 못했습니다: '+esc(PAPER.err)+'</div>';
+  if(!d)return h+'<div class="card">불러오는 중…</div>';
+  var cls=function(x){return x>0?'pos':x<0?'neg':'';};
+  h+='<div class="card"><div class="muted" style="font-size:12.5px">기준 시각 '+esc(d.updated)+'</div>';
+  h+='<div class="row" style="gap:18px;flex-wrap:wrap;margin-top:8px"><div><div class="muted">총평가</div><b style="font-size:20px">'+won(d.total)+'원</b></div><div><div class="muted">예수금</div><b>'+won(d.cash)+'원</b></div><div><div class="muted">평가손익</div><b class="'+cls(d.pnl)+'">'+(d.pnl>0?'+':'')+won(d.pnl)+'원</b></div></div></div>';
+  h+='<div class="card"><h3>보유 종목</h3>';
+  if(!d.holdings.length)h+='<div class="muted">보유 종목 없음</div>';
+  else h+='<div style="overflow-x:auto"><table><thead><tr><th>종목</th><th>수량</th><th>평균단가</th><th>현재가</th><th>손익</th><th>수익률</th></tr></thead><tbody>'+d.holdings.map(function(x){return '<tr><td>'+esc(x.name)+' <span class="muted">'+esc(x.code)+'</span></td><td>'+won(x.qty)+'</td><td>'+won(x.avg)+'</td><td>'+won(x.price)+'</td><td class="'+cls(x.pnl)+'">'+won(x.pnl)+'</td><td class="'+cls(x.pct)+'">'+x.pct.toFixed(2)+'%</td></tr>';}).join('')+'</tbody></table></div>';
+  h+='</div>';
+  var H=PAPER.h;
+  if(H&&H.length>1){
+    var W=600,Hh=140,mn=Math.min.apply(null,H.map(function(r){return r[1];})),mx=Math.max.apply(null,H.map(function(r){return r[1];}));if(mx===mn){mx+=1;mn-=1;}
+    var pts=H.map(function(r,i){return (i/(H.length-1)*W).toFixed(1)+','+(Hh-(r[1]-mn)/(mx-mn)*(Hh-10)-5).toFixed(1);}).join(' ');
+    h+='<div class="card"><h3>총평가 추이</h3><svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:150px"><polyline fill="none" stroke="#2563eb" stroke-width="2" points="'+pts+'"/></svg><div class="muted" style="font-size:12px">'+esc(H[0][0])+' ~ '+esc(H[H.length-1][0])+' · 최저 '+won(mn)+' / 최고 '+won(mx)+'</div></div>';
+  }
+  h+='<div class="card"><h3>최근 로그</h3><pre style="white-space:pre-wrap;font-size:12px;max-height:320px;overflow:auto;margin:0">'+esc((d.log||[]).join('\n')||'(로그 없음)')+'</pre></div>';
+  return h;
+}
+function paperLoad(){
+  PAPER.err='';PAPER.at=Date.now();
+  var u=PAPER_URL+'status.json?t='+Date.now(),u2=PAPER_URL+'history.json?t='+Date.now();
+  Promise.all([fetch(u).then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json();}),fetch(u2).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})])
+  .then(function(a){PAPER.d=a[0];PAPER.h=a[1];if(tab==='paper')render();})
+  .catch(function(e){PAPER.err=String(e.message||e);if(tab==='paper')render();});
+}
+function bindPaper(){var b=document.getElementById('paperRef');if(b)b.onclick=function(){PAPER.d=null;render();paperLoad();};if(!PAPER.d&&!PAPER.err||Date.now()-PAPER.at>120000)paperLoad();}
+
 function route(){var h=location.hash.replace('#','');if(PAGE==='orders'){tab='oh';if(S)render();return;}if(h==='oh'){location.replace('orders.html');return;}tab=TABS.some(function(x){return x[0]===h;})?h:'dash';if(S)render();}
 window.addEventListener('hashchange',route);
 S=seed();route();render();load();
