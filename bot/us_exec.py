@@ -79,7 +79,13 @@ def flatten(dry):
         lp = round(p * 0.98, 2)
         if dry: log("[미리보기] 청산 %s %s주 %.2f" % (sym, q, lp)); continue
         try:
-            no = us.order(sym, "sell", q, lp, ex); log("청산 주문 #%s %s %s주 %.2f" % (no, sym, q, lp))
+            import time
+            for _try in range(3):
+                try: no = us.order(sym, "sell", q, lp, ex); break
+                except Exception as ee:
+                    if "EGW00201" in str(ee) and _try < 2: time.sleep(2); continue
+                    raise
+            time.sleep(1.2); log("청산 주문 #%s %s %s주 %.2f" % (no, sym, q, lp))
             rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason="당일 청산", odno=str(no), status="접수")
             tg("🧹 당일 청산 매도 접수 %s %s주 (지정가 $%.2f)" % (sym, q, lp))
         except Exception as e:
