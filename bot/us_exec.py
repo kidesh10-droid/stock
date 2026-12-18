@@ -94,6 +94,22 @@ def flatten(dry):
 LEDGER = os.path.join(HERE, "data", "pnl_ledger.json")
 
 def _won(n): return "%s%s원" % ("+" if n > 0 else ("-" if n < 0 else ""), format(abs(int(round(n))), ","))
+def fx():
+    """원/달러 환율. Yahoo 실패 시 FX_KRW 환경변수, 그것도 없으면 1,450."""
+    try:
+        import requests
+        r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?range=1d&interval=1d", headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
+        v = float(r.json()["chart"]["result"][0]["meta"]["regularMarketPrice"])
+        if 800 < v < 3000: return v
+    except Exception: pass
+    try: return float(os.environ.get("FX_KRW") or 1450)
+    except Exception: return 1450.0
+
+FX = [None]
+def _usdw(n):
+    if FX[0] is None: FX[0] = fx()
+    return "%s (%s)" % (_usd(n), _won(n * FX[0]))
+
 def _usd(n): return "%s$%s" % ("+" if n > 0 else ("-" if n < 0 else ""), format(abs(n), ",.2f"))
 
 def _ledger(key, val):
@@ -142,9 +158,9 @@ def us_section(R):
         tag = "익절 ✅" if pnl > 0 else ("손절 ❌" if pnl < 0 else "본전")
         if pnl > 0: wins += pnl
         else: loss += pnl
-        lines.append("- %s %s %s (%d주)" % (sym, tag, _usd(pnl), m))
+        lines.append("- %s %s %s (%d주)" % (sym, tag, _usdw(pnl), m))
     net = wins + loss
-    lines.append("익절 합계 %s / 손절 합계 %s / 순손익 %s" % (_usd(wins), _usd(loss), _usd(net)))
+    _usdw(0); lines.append("익절 합계 %s\n손절 합계 %s\n순손익 %s\n(환율 1달러=%s원 기준)" % (_usdw(wins), _usdw(loss), _usdw(net), format(int(FX[0] or 0), ",")))
     if est: lines.append("※ 체결가 조회 실패 종목은 지정가 기준 추정치")
     try:
         d = us.balance()
@@ -168,7 +184,7 @@ def report(kr_only=False):
             try: L = json.load(open(LEDGER))
             except Exception: L = {}
             L2 = _ledger("us_" + today, net); cum_us = sum(v for k, v in L2.items() if k.startswith("us_"))
-            lines.append("미장 누적 손익 %s" % _usd(cum_us))
+            lines.append("미장 누적 손익 %s" % _usdw(cum_us))
         except Exception as e: lines.append("미장 집계 실패: %s" % str(e)[:80])
     try:
         l, cum_kr = kr_section(); lines += l
