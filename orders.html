@@ -159,7 +159,7 @@ html{-webkit-text-size-adjust:100%}
 'use strict';
 var ORD_TABS=[['api','API 등록·수집'],['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정'],['hub','바로가기']];
 var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['lotto','로또 번호'],['sales','매출 전표'],['ad','쿠팡 광고'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['lotto','로또 번호'],['sales','매출 전표'],['ad','쿠팡 광고'],['news','뉴스'],['cp','쿠팡'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
@@ -1263,7 +1263,7 @@ function render(){
     if(sl){sl.textContent='← 주식 투자 장부로';sl.setAttribute('href','./');}}
   else{if(sl){sl.textContent='쿠팡 주문관리 →';sl.setAttribute('href','orders.html');}}
   if(PAGE!=='orders')TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
-  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
+  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,bt:vBt,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
   if(tab==='set')document.getElementById('backup').value=JSON.stringify(S);
@@ -1308,6 +1308,7 @@ function bind(){
   if(tab==='oh')bindOh();
   if(tab==='watch')bindWatch();
   if(tab==='alert')bindAlert();
+  if(tab==='bt')bindBt();
   if(tab==='lotto')bindLotto();
   if(tab==='sales')bindSales();
   if(tab==='ad')bindAd();
@@ -1685,6 +1686,67 @@ function bindAd(){adInit();var $g=function(i){return document.getElementById(i);
   set('adF','from');set('adT','to');set('adW','win');set('adV','vat');set('adC','cp',function(e){return e.checked;});
   var clr=$g('adClr');if(clr)clr.onclick=function(){if(confirm('불러온 광고보고서를 지울까요? (연결 설정은 남습니다)')){S.adRep=null;save();render();}};
   Array.prototype.forEach.call(document.querySelectorAll('[data-admap]'),function(s){s.onchange=function(){S.adMap[AD.keys[+s.getAttribute('data-admap')]]=s.value;save();render();};});}
+/* ===== 단타 규칙 백테스트 (일봉 기반) ===== */
+var BT={busy:false,msg:'',res:null,data:{},cfg:{sym:'TQQQ',range:'2y',cost:0.25,ma1:5,ma2:20,stop:5,take:0,hold:5,k:0.5}};
+function btInit(){if(!S)return;if(S.btCfg&&!BT.loaded){Object.assign(BT.cfg,S.btCfg);}BT.loaded=true;}
+async function btFetch(sym,range){var key=sym+'|'+range;if(BT.data[key])return BT.data[key];var tries=liveUrls(sym,range,'1d');
+  for(var i=0;i<tries.length;i++){try{var ac=new AbortController(),tm=setTimeout(function(){ac.abort();},12000);var r=await fetch(tries[i],{cache:'no-store',signal:ac.signal});clearTimeout(tm);if(!r.ok)continue;var j=await r.json();var res=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!res||!res.timestamp)continue;var q=res.indicators&&res.indicators.quote&&res.indicators.quote[0];if(!q)continue;
+      var d={t:[],o:[],h:[],l:[],c:[]};for(var k=0;k<res.timestamp.length;k++){if(q.open[k]>0&&q.high[k]>0&&q.low[k]>0&&q.close[k]>0){d.t.push(new Date(res.timestamp[k]*1000).toISOString().slice(0,10));d.o.push(q.open[k]);d.h.push(q.high[k]);d.l.push(q.low[k]);d.c.push(q.close[k]);}}
+      if(d.c.length>=60){BT.data[key]=d;return d;}}catch(e){}}
+  return null;}
+function btSma(a,n){var out=[],s=0;for(var i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];out.push(i>=n-1?s/n:null);}return out;}
+function btWalk(D,j0,entry,P,exitSig){var N=D.c.length,sl=P.stop>0?entry*(1-P.stop/100):0,tp=P.take>0?entry*(1+P.take/100):0;
+  for(var j=j0;j<N;j++){
+    if(sl&&D.l[j]<=sl){return {d:j,px:(j>j0&&D.o[j]<sl)?D.o[j]:sl};}
+    if(tp&&D.h[j]>=tp){return {d:j,px:(j>j0&&D.o[j]>tp)?D.o[j]:tp};}
+    if(P.hold>0&&j-j0+1>=P.hold)return {d:j,px:D.c[j]};
+    if(exitSig&&exitSig(j)){return j+1<N?{d:j+1,px:D.o[j+1]}:{d:j,px:D.c[j]};}}
+  return {d:N-1,px:D.c[N-1]};}
+function btRun(D,P){var N=D.c.length,s1=btSma(D.c,P.ma1),s2=btSma(D.c,P.ma2),s20=btSma(D.c,20),s60=btSma(D.c,60),out={ma:[],pb:[],vb:[]},i0=60;
+  var push=function(arr,d0,e,x){arr.push({d0:d0,d1:x.d,e:e,x:x.px,r:x.px/e-1-P.cost/100});};
+  // 1) 이동평균 추세
+  for(var i=i0,pos=-1;i<N-1;i++){if(i<=pos)continue;
+    if(s1[i]>s2[i]&&s1[i-1]<=s2[i-1]){var e=D.o[i+1],x=btWalk(D,i+1,e,P,function(j){return s1[j]<s2[j];});push(out.ma,i+1,e,x);pos=x.d;}}
+  // 2) 눌림목 반등
+  for(var i2=i0,pos2=-1;i2<N-1;i2++){if(i2<=pos2)continue;
+    if(s20[i2]>s60[i2]&&D.c[i2]<D.c[i2-1]&&D.c[i2-1]<D.c[i2-2]){var e2=D.o[i2+1],x2=btWalk(D,i2+1,e2,P,function(j){return D.c[j]>D.h[j-1];});push(out.pb,i2+1,e2,x2);pos2=x2.d;}}
+  // 3) 변동성 돌파 (당일 진입, 당일 종가 청산)
+  for(var i3=Math.max(1,i0);i3<N;i3++){var rg=D.h[i3-1]-D.l[i3-1],tr=D.o[i3]+P.k*rg;
+    if(rg>0&&D.h[i3]>=tr){out.vb.push({d0:i3,d1:i3,e:tr,x:D.c[i3],r:D.c[i3]/tr-1-P.cost/100});}}
+  return out;}
+function btStat(tr,D,mid){var n=tr.length,w=tr.filter(function(t){return t.r>0;}),l=tr.filter(function(t){return t.r<=0;}),eq=1,pk=1,mdd=0,eqs=[1],h1=1,h2=1,hold=0;
+  tr.forEach(function(t){eq*=1+t.r;eqs.push(eq);if(eq>pk)pk=eq;var dd=eq/pk-1;if(dd<mdd)mdd=dd;if(t.d0<mid)h1*=1+t.r;else h2*=1+t.r;hold+=t.d1-t.d0+1;});
+  var aw=w.length?w.reduce(function(a,t){return a+t.r;},0)/w.length:0,al=l.length?l.reduce(function(a,t){return a+t.r;},0)/l.length:0;
+  return {n:n,win:n?w.length/n:0,aw:aw,al:al,pf:al<0?aw/Math.abs(al):null,tot:eq-1,mdd:mdd,h1:h1-1,h2:h2-1,hold:n?hold/n:0,eqs:eqs,tr:tr};}
+function btEq(eqs){if(eqs.length<2)return '';var w=220,h=50,mn=Math.min.apply(null,eqs),mx=Math.max.apply(null,eqs),rg=(mx-mn)||1,pts=eqs.map(function(v,i){return (i/(eqs.length-1)*w).toFixed(1)+','+(h-3-(v-mn)/rg*(h-6)).toFixed(1);});
+  return '<svg viewBox="0 0 '+w+' '+h+'" width="220" height="'+h+'"><polyline fill="none" stroke="'+(eqs[eqs.length-1]>=1?'var(--pos)':'var(--neg)')+'" stroke-width="1.6" points="'+pts.join(' ')+'"/></svg>';}
+var BT_NAMES={ma:'이동평균 추세',pb:'눌림목 반등',vb:'변동성 돌파'};
+function btPct(v,d){return v==null?'—':(v>=0?'+':'')+(v*100).toFixed(d==null?1:d)+'%';}
+function vBt(){btInit();var c=BT.cfg,h='';
+  var inp=function(k,w,lab){return '<label class="fld"><span>'+lab+'</span><input data-btc="'+k+'" value="'+esc(c[k])+'" style="width:'+w+'px"></label>';};
+  h+='<div class="card"><h2>단타 규칙 백테스트 <span class="sub">후보 규칙 3가지를 과거 일봉 데이터로 돌려 비교합니다</span></h2><div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">'
+   +inp('sym',110,'종목 코드')+'<label class="fld"><span>기간</span><select data-btc="range">'+[['1y','1년'],['2y','2년'],['5y','5년']].map(function(o){return '<option value="'+o[0]+'"'+(c.range===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'
+   +inp('cost',70,'왕복 비용(%)')+inp('stop',60,'손절(%)')+inp('take',60,'익절(%, 0=없음)')+inp('hold',60,'최대 보유일')+inp('ma1',50,'단기 이평')+inp('ma2',50,'장기 이평')+inp('k',50,'돌파 계수 k')
+   +'<button type="button" id="btRun"'+(BT.busy?' disabled':'')+'>'+(BT.busy?'계산 중…':'백테스트 실행')+'</button></div>'
+   +'<p class="note">종목 코드는 TQQQ, SOXL 같은 미국 티커나 005930.KS(코스피), 247540.KQ(코스닥) 형식입니다. 왕복 비용은 수수료·세금·슬리피지를 합친 값으로, 미국 ETF는 0.2~0.3%, 국내 주식은 매도세 때문에 0.3% 안팎부터 시작해 보세요.</p>'
+   +(BT.msg?'<p class="note err">'+esc(BT.msg)+'</p>':'')+'</div>';
+  var R=BT.res;
+  if(R){h+='<div class="card"><h2>결과 <span class="sub">'+esc(R.sym)+' · '+esc(R.from)+' ~ '+esc(R.to)+' ('+R.N+'거래일)</span></h2><div class="scroll"><table><thead><tr><th>규칙</th><th>거래 수</th><th>승률</th><th>평균 이익</th><th>평균 손실</th><th>손익비</th><th>누적 수익률</th><th>전반 / 후반</th><th>최대 낙폭</th><th>평균 보유일</th><th>자산 곡선</th></tr></thead><tbody>'
+     +['ma','pb','vb'].map(function(k){var s=R.st[k];return '<tr><td><b>'+BT_NAMES[k]+'</b></td><td class="num">'+s.n+'</td><td class="num">'+(s.n?(s.win*100).toFixed(0)+'%':'—')+'</td><td class="num">'+btPct(s.aw,2)+'</td><td class="num">'+btPct(s.al,2)+'</td><td class="num">'+(s.pf==null?'—':s.pf.toFixed(2))+'</td><td class="num"><b>'+btPct(s.tot)+'</b></td><td class="num">'+btPct(s.h1,0)+' / '+btPct(s.h2,0)+'</td><td class="num">'+btPct(s.mdd)+'</td><td class="num">'+(s.n?s.hold.toFixed(1):'—')+'</td><td>'+btEq(s.eqs)+'</td></tr>';}).join('')
+     +'<tr><td><b>그냥 보유</b></td><td colspan="5" class="sub">비교 기준 (사서 계속 들고 있을 때)</td><td class="num"><b>'+btPct(R.bh)+'</b></td><td></td><td class="num">'+btPct(R.bhMdd)+'</td><td></td><td></td></tr></tbody></table></div>'
+     +'<p class="note">'+['ma','pb','vb'].map(function(k){var s=R.st[k];return s.n<20?BT_NAMES[k]+'은(는) 거래가 '+s.n+'건뿐이라 결과를 믿기 어렵습니다.':'';}).filter(Boolean).join(' ')+'</p></div>';
+    h+='<div class="card"><h2>최근 거래 내역</h2>'+['ma','pb','vb'].map(function(k){var tr=R.st[k].tr.slice(-8).reverse();return '<details><summary>'+BT_NAMES[k]+' (최근 '+tr.length+'건)</summary><div class="scroll"><table><thead><tr><th>진입일</th><th>청산일</th><th>진입가</th><th>청산가</th><th>수익률(비용 반영)</th></tr></thead><tbody>'
+      +tr.map(function(t){return '<tr><td>'+esc(R.t[t.d0])+'</td><td>'+esc(R.t[t.d1])+'</td><td class="num">'+t.e.toFixed(2)+'</td><td class="num">'+t.x.toFixed(2)+'</td><td class="num '+(t.r>=0?'pos':'neg')+'">'+btPct(t.r,2)+'</td></tr>';}).join('')+'</tbody></table></div></details>';}).join('')+'</div>';}
+  h+='<div class="card"><p class="note"><b>이 결과를 읽을 때 꼭 알아 둘 점</b><br>· <b>일봉 기준</b>입니다. 분봉으로 하루에 여러 번 사고파는 단타와는 다릅니다. 이 표는 "이 규칙의 방향이 과거에 돈이 됐는가"를 거르는 1차 체로만 쓰세요. 분 단위 검증은 증권사 시세를 받아 따로 해야 합니다.<br>· 체결 가정: 이동평균·눌림목은 신호 다음 날 시가, 손절·익절은 가격에 닿으면 그 가격(갭이면 시가), 변동성 돌파는 돌파가에 체결되고 그날 종가에 청산합니다. 실제로는 이보다 불리하게 체결될 수 있습니다.<br>· <b>전반/후반</b> 수익률은 기간을 반으로 나눈 결과입니다. 한쪽만 좋으면 우연이거나 시장 상황에 기댄 규칙일 가능성이 큽니다. 두 구간 모두 좋은 규칙만 후보로 보세요.<br>· 숫자를 바꿔 가며 가장 좋은 값을 찾으면 과거에만 맞는 규칙(과최적화)이 되기 쉽습니다. 과거 성과는 미래를 보장하지 않습니다.<br>· 이 도구는 투자 권유가 아니라 규칙을 검증하는 용도입니다.</p></div>';
+  return h;}
+function bindBt(){btInit();var $g=function(i){return document.getElementById(i);};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-btc]'),function(e){e.onchange=function(){var k=e.getAttribute('data-btc'),v=e.value;if(k==='sym')v=String(v).trim().toUpperCase();else if(k==='range'){}else{v=parseFloat(v);if(!(v>=0))v=BT.cfg[k];}BT.cfg[k]=v;S.btCfg=Object.assign({},BT.cfg);save();};});
+  var b=$g('btRun');if(b)b.onclick=async function(){var c=BT.cfg;if(!/^[A-Z0-9.\-=^]{1,15}$/.test(c.sym)){BT.msg='종목 코드를 확인하세요';render();return;}
+    BT.busy=true;BT.msg='';render();var D=await btFetch(c.sym,c.range);BT.busy=false;
+    if(!D){BT.msg='시세 데이터를 불러오지 못했습니다. 종목 코드를 확인하거나 잠시 후 다시 시도하세요.';BT.res=null;render();return;}
+    var P={cost:+c.cost||0,ma1:Math.max(2,Math.round(c.ma1)||5),ma2:Math.max(3,Math.round(c.ma2)||20),stop:+c.stop||0,take:+c.take||0,hold:Math.round(c.hold)||0,k:+c.k||0.5};if(P.ma1>=P.ma2){BT.msg='단기 이평은 장기 이평보다 작아야 합니다';render();return;}
+    var N=D.c.length,tr=btRun(D,P),mid=Math.floor((60+N)/2),pk=D.c[60]||D.c[0],bhMdd=0,peak=0;for(var i=60;i<N;i++){if(D.c[i]>peak)peak=D.c[i];var dd=D.c[i]/peak-1;if(dd<bhMdd)bhMdd=dd;}
+    BT.res={sym:c.sym,N:N,from:D.t[60],to:D.t[N-1],t:D.t,st:{ma:btStat(tr.ma,D,mid),pb:btStat(tr.pb,D,mid),vb:btStat(tr.vb,D,mid)},bh:D.c[N-1]/D.o[60]-1,bhMdd:bhMdd};render();};}
 var LIVE={busy:false,t:0,ok:0,fail:[],fails:0,fx:0,total:0};
 function liveSyms(){var m={};(S.watch||[]).forEach(function(w){if(/^[A-Z][A-Z.\-]{0,5}$/.test(w))m[w]=w;});S.trades.forEach(function(t){var tk=String(t.tk).toUpperCase();if(t.mkt==='US'&&/^[A-Z][A-Z.\-]{0,5}$/.test(tk))m[tk]=tk;else if(t.mkt==='CR'&&/^[A-Z]{2,6}$/.test(tk))m[tk]=tk+'-KRW';});return m;}
 async function liveOne(sym){
