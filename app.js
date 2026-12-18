@@ -1873,7 +1873,9 @@ function vPaper(){
   h+='</div></div>';
 
   var TR=PAPER.tr||[];
-  function plCell(t){if(t.side!=='sell'||t._pl==null)return '<span class="hmute">—</span>';var v=t._pl,fx=num(S.set.fx)||1350,sg=v>0?'+':v<0?'-':'',lb=v>0?'익절':v<0?'손절':'본전',w=t.ex==='KRX'?won(Math.abs(v))+'원':'$'+Math.abs(v).toFixed(2)+'<br><span class="hmute">'+sg+won(Math.abs(v)*fx)+'원</span>';return '<b class="'+pCls(v)+'">'+lb+' '+sg+w+'</b>';}
+  var CUR=PAPER.cur||(PAPER.cur=(function(){try{return localStorage.getItem('plcur')||'both';}catch(e){return 'both';}})());
+  function plMoney(v,krx){var fx=num(S.set.fx)||1350,sg=v>0?'+':v<0?'-':'',u=sg+'$'+Math.abs(v).toFixed(2),k=sg+won(Math.abs(krx?v:v*fx))+'원';if(krx)return k;return CUR==='usd'?u:CUR==='krw'?k:u+' <span class="hmute">('+k+')</span>';}
+  function plCell(t){if(t.side!=='sell'||t._pl==null)return '<span class="hmute">—</span>';var v=t._pl,lb=v>0?'익절':v<0?'손절':'본전';return '<b class="'+pCls(v)+'">'+lb+' '+plMoney(v,t.ex==='KRX')+'</b>';}
   h+='<div class="hp"><div class="hsec">매매 기록 <span class="hmute">모의 주문 · 최근 순</span></div>';
   if(!TR.length)h+='<div class="hmute">아직 주문 기록이 없습니다. 주문이 들어가면 여기에 쌓입니다.</div>';
   else{
@@ -1885,7 +1887,7 @@ function vPaper(){
         if(t.side==='buy'){p.c=(p.c*p.q+px*q)/(p.q+q);p.q+=q;}
         else{var m=Math.min(q,p.q);real+=(px-p.c)*m;t._pl=(px-p.c)*m;t._pm=m;p.q-=m;}}
     });
-    h+='<div class="hstat" style="margin:0 0 10px"><span>오늘 주문 <b>'+nAll+'건</b></span><span>접수·체결 <b>'+nOk+'</b></span><span>실패 <b>'+nFail+'</b></span><span>확인된 실현손익(추정) <b class="'+pCls(real)+'">'+(real>0?'+':real<0?'-':'')+'$'+Math.abs(real).toFixed(2)+' ('+(real>0?'+':real<0?'-':'')+won(Math.abs(real)*(num(S.set.fx)||1350))+'원)</b></span></div>';
+    h+='<div class="hstat" style="margin:0 0 10px"><span>오늘 주문 <b>'+nAll+'건</b></span><span>접수·체결 <b>'+nOk+'</b></span><span>실패 <b>'+nFail+'</b></span><span>확인된 실현손익(추정) <b class="'+pCls(real)+'">'+plMoney(real,false)+'</b></span><span class="hseg">'+[['both','달러+원'],['usd','달러'],['krw','원']].map(function(c){return '<button class="hsb'+(CUR===c[0]?' on':'')+'" data-cur="'+c[0]+'">'+c[1]+'</button>';}).join('')+'</span></div>';
     h+='<div style="overflow-x:auto"><table style="min-width:760px"><thead><tr><th class="l">시각</th><th class="l">종목</th><th class="l">구분</th><th>수량</th><th>지정가</th><th>체결가</th><th>손익</th><th class="l">상태</th><th class="l">판단 이유</th></tr></thead><tbody>'+TR.slice(-60).reverse().map(function(t){
       var st=t.status||'';var sc=st==='체결'?'hu':st==='실패'?'hd':'';
       return '<tr><td class="l num">'+esc((t.ts||'').slice(5,16))+'</td><td class="l"><b>'+esc(t.sym)+'</b></td><td class="l"><b class="'+(t.side==='buy'?'hu':'hd')+'">'+(t.side==='buy'?'매수':'매도')+'</b></td><td class="num">'+esc(t.qty)+'</td><td class="num">'+(t.ex==='KRX'?'시장가':'$'+pFmt(t.limit))+'</td><td class="num">'+(t.fill_price?(t.ex==='KRX'?won(t.fill_price)+'원':'$'+pFmt(t.fill_price))+(t.fill_qty!=null&&t.fill_qty<t.qty?' ('+t.fill_qty+'주)':''):'—')+'</td><td class="num">'+plCell(t)+'</td><td class="l '+sc+'">'+esc(st)+(t.err?' <span class="hmute">'+esc(t.err)+'</span>':'')+'</td><td class="l hmute" style="white-space:normal;min-width:180px">'+esc(t.reason||'')+'</td></tr>';
@@ -1909,8 +1911,9 @@ function paperLoad(){
 }
 function bindPaper(){
   var root=document.querySelector('.hts');
-  if(root)root.onclick=function(e){var t=e.target.closest('[data-sel],[data-rank],[data-n],#paperRef');if(!t)return;
+  if(root)root.onclick=function(e){var t=e.target.closest('[data-sel],[data-rank],[data-n],[data-cur],#paperRef');if(!t)return;
     if(t.id==='paperRef'){paperLoad();return;}
+    if(t.dataset.cur){PAPER.cur=t.dataset.cur;try{localStorage.setItem('plcur',t.dataset.cur);}catch(x){}render();return;}
     if(t.dataset.sel)PAPER.sel=t.dataset.sel;if(t.dataset.rank)PAPER.rank=t.dataset.rank;if(t.dataset.n)PAPER.n=+t.dataset.n;render();};
   if(!PAPER.d&&!PAPER.snap&&!PAPER.err||Date.now()-PAPER.at>60000)paperLoad();
   if(!PAPER.timer)PAPER.timer=setInterval(function(){if(tab==='paper'&&Date.now()-PAPER.at>60000)paperLoad();},30000);
