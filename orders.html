@@ -6,22 +6,22 @@
 <title>주식 투자 장부</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 /* Layout idea: investment ledger with the same tab structure as the ad ledger the user showed. Soft blue-grey canvas, white cards, Korean convention: red = gain, blue = loss. */
 :root{
-  --bg:#e9eef6; --bg2:#dbe5f4; --surface:#ffffff; --ink:#142033; --muted:#5b6b82; --line:#d5deeb;
-  --accent:#1c5fd1; --pos:#d6323a; --neg:#1f5fd0; --warn:#b4690e; --soft:#eef3fb; --zebra:#f7f9fd; --shadow:0 1px 2px rgba(20,40,80,.06),0 8px 24px rgba(20,40,80,.07);
-  --font-body:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; --font-num:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+  --bg:#eceff3; --bg2:#eceff3; --surface:#ffffff; --ink:#0f1726; --muted:#5d6878; --line:#dde1e8;
+  --accent:#243b6e; --pos:#d02f3a; --neg:#2459c9; --warn:#a9680f; --soft:#f3f5f8; --zebra:#ffffff; --brass:#a98443; --pri:#0f1726; --pri-ink:#fff; --shadow:0 1px 0 rgba(15,23,38,.04);
+  --font-body:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; --font-num:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0b1322; --bg2:#13213a; --surface:#152033; --ink:#eaf0fa; --muted:#9db0c9; --line:#26364f;
-  --accent:#6fa3ff; --pos:#ff7078; --neg:#6fa8ff; --warn:#f0b866; --soft:#1b2a44; --zebra:#182438; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark;}}
+  --bg:#0a0e16; --bg2:#0a0e16; --surface:#121824; --ink:#e8ecf3; --muted:#8e9ab0; --line:#222b3b;
+  --accent:#8fb0ff; --pos:#ff7a82; --neg:#7aa7ff; --warn:#f0b866; --soft:#182131; --zebra:#121824; --brass:#c9a35b; --pri:#e8ecf3; --pri-ink:#0f1726; --shadow:0 1px 0 rgba(0,0,0,.3); color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --bg:#0b1322; --bg2:#13213a; --surface:#152033; --ink:#eaf0fa; --muted:#9db0c9; --line:#26364f;
-  --accent:#6fa3ff; --pos:#ff7078; --neg:#6fa8ff; --warn:#f0b866; --soft:#1b2a44; --zebra:#182438; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark;}
+  --bg:#0a0e16; --bg2:#0a0e16; --surface:#121824; --ink:#e8ecf3; --muted:#8e9ab0; --line:#222b3b;
+  --accent:#8fb0ff; --pos:#ff7a82; --neg:#7aa7ff; --warn:#f0b866; --soft:#182131; --zebra:#121824; --brass:#c9a35b; --pri:#e8ecf3; --pri-ink:#0f1726; --shadow:0 1px 0 rgba(0,0,0,.3); color-scheme:dark;}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);background-image:linear-gradient(180deg,var(--bg2) 0,var(--bg) 320px);background-repeat:no-repeat;color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.6;letter-spacing:-0.01em}
@@ -140,6 +140,53 @@ html{-webkit-text-size-adjust:100%}
 @media(max-width:380px){.tile .v{font-size:15px}.mp{font-size:15px}.mt.big .mp{font-size:17px}}
 .cpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.fld{display:block}.fld span{display:block;font-size:12px;color:var(--mut,#667);margin-bottom:3px}.fld input,.fld textarea{box-sizing:border-box}
 .sidelink{margin-left:auto;align-self:flex-start;font-size:13.5px;font-weight:700;color:var(--accent);text-decoration:none;white-space:nowrap;padding:4px 2px}.sidelink:hover{text-decoration:underline}
+
+/* ---- 디자인 개편: 프라이빗 장부 ---- */
+body{background:var(--bg);background-image:none;font-weight:400;letter-spacing:-0.012em}
+.top{background:#0f1726;color:#e8ecf3;border-bottom:none;box-shadow:none;padding-top:16px}
+.top h1{color:#fff;font-size:20px;font-weight:650;letter-spacing:-0.03em}
+.top .sub{color:#8e9ab0}.top .sub.err{color:#ff9aa0}
+.top button{background:transparent;border-color:#2b3850;color:#d3dae8}
+.top button:hover{border-color:var(--brass);color:#fff}
+.top select,.top input{background:#17213a;border-color:#2b3850;color:#e8ecf3}
+.tabs{gap:0;border-top:1px solid #1d2840;margin-top:10px}
+.tabs button{color:#8e9ab0;font-size:14px;font-weight:500;padding:12px 15px;border-bottom:2px solid transparent;background:none;min-height:0}
+.tabs button:hover{color:#fff;border-bottom-color:#35456a;background:none}
+.tabs button.on{color:#fff;border-bottom-color:var(--brass);font-weight:650}
+main{padding-top:24px;gap:16px}
+.card{border-radius:8px;box-shadow:none;padding:20px 22px}
+.card h2{font-size:15px;font-weight:650;letter-spacing:-0.02em;margin-bottom:14px}
+.tile{border-top:1px solid var(--line);border-radius:8px;box-shadow:none;padding:16px 18px}
+.tile .k{font-size:12.5px;font-weight:500;color:var(--muted)}
+.tile .v{font-size:26px;font-weight:650;letter-spacing:-0.035em;margin-top:6px;font-variant-numeric:tabular-nums}
+.tile .s{margin-top:4px}
+button{border-radius:6px;padding:6px 14px;font-weight:500;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--ink);color:var(--ink)}
+button.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
+button.pri:hover{color:var(--pri-ink);filter:none;opacity:.88}
+input,select,textarea{border-radius:6px;padding:7px 10px}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box-shadow:0 0 0 3px rgba(169,132,67,.25)}
+table{border-collapse:collapse}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--surface);color:var(--muted);font-size:12.5px;font-weight:500;border-bottom:1px solid var(--ink)}
+tbody tr:nth-child(even) td{background:transparent}
+tbody tr:hover td{background:var(--soft)}
+tfoot td{background:transparent;border-top:1px solid var(--ink);border-bottom:none;font-weight:650}
+.pill{border-radius:4px;padding:1px 8px;background:var(--soft);color:var(--ink);font-weight:500}
+.banner{border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:6px;background:var(--soft)}
+.alert div{border-left-width:3px;border-radius:4px}
+.mt{border-radius:8px}
+ol.ana li{border-radius:8px}
+.top .sidelink{color:var(--brass)}
+.card h3{margin:0 0 10px;font-size:14px;font-weight:650;letter-spacing:-0.02em}
+@media(max-width:640px){
+ .top{padding-top:12px}
+ .top h1{font-size:18px}
+ .tabs{background:#0f1726;border-top:1px solid #1d2840;border-bottom:none;box-shadow:none}
+ .tabs button{padding:12px 12px;font-size:14px}
+ .card{border-radius:8px;padding:14px}
+ .tile{padding:12px 13px}.tile .v{font-size:19px}
+}
 </style>
 </head>
 <body>
@@ -1969,7 +2016,7 @@ function vPaper(){
   if(!d)return h+'<div class="card">불러오는 중…</div>';
   var cls=function(x){return x>0?'pos':x<0?'neg':'';};
   h+='<div class="card"><div class="muted" style="font-size:12.5px">기준 시각 '+esc(d.updated)+'</div>';
-  h+='<div class="row" style="gap:18px;flex-wrap:wrap;margin-top:8px"><div><div class="muted">총평가</div><b style="font-size:20px">'+won(d.total)+'원</b></div><div><div class="muted">예수금</div><b>'+won(d.cash)+'원</b></div><div><div class="muted">평가손익</div><b class="'+cls(d.pnl)+'">'+(d.pnl>0?'+':'')+won(d.pnl)+'원</b></div></div></div>';
+  h+='<div class="tiles" style="margin-top:10px"><div class="tile"><div class="k">총평가</div><div class="v num">'+won(d.total)+'원</div></div><div class="tile"><div class="k">예수금</div><div class="v num">'+won(d.cash)+'원</div></div><div class="tile"><div class="k">평가손익</div><div class="v num '+cls(d.pnl)+'">'+(d.pnl>0?'+':'')+won(d.pnl)+'원</div></div></div></div>';
   h+='<div class="card"><h3>보유 종목</h3>';
   if(!d.holdings.length)h+='<div class="muted">보유 종목 없음</div>';
   else h+='<div style="overflow-x:auto"><table><thead><tr><th>종목</th><th>수량</th><th>평균단가</th><th>현재가</th><th>손익</th><th>수익률</th></tr></thead><tbody>'+d.holdings.map(function(x){return '<tr><td>'+esc(x.name)+' <span class="muted">'+esc(x.code)+'</span></td><td>'+won(x.qty)+'</td><td>'+won(x.avg)+'</td><td>'+won(x.price)+'</td><td class="'+cls(x.pnl)+'">'+won(x.pnl)+'</td><td class="'+cls(x.pct)+'">'+x.pct.toFixed(2)+'%</td></tr>';}).join('')+'</tbody></table></div>';
