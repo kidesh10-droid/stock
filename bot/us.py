@@ -28,6 +28,24 @@ def balance():
         raise RuntimeError("잔고 실패: %s %s" % (d.get("msg_cd"), d.get("msg1")))
     return d
 
+def fills(days=3):
+    """모의 해외주식 주문체결내역 (실패해도 빈 목록). 반환: {주문번호: {qty, price, status}}"""
+    import datetime
+    end = datetime.date.today(); st = end - datetime.timedelta(days=days)
+    d = kis.get("/uapi/overseas-stock/v1/trading/inquire-ccnl", "VTTS3035R", {
+        "CANO": kis.CANO, "ACNT_PRDT_CD": kis.PROD, "PDNO": "%", "ORD_STRT_DT": st.strftime("%Y%m%d"),
+        "ORD_END_DT": end.strftime("%Y%m%d"), "SLL_BUY_DVSN": "00", "CCLD_NCCS_DVSN": "00", "OVRS_EXCG_CD": "%",
+        "SORT_SQN": "DS", "ORD_DT": "", "ORD_GNO_BRNO": "", "ODNO": "", "CTX_AREA_NK200": "", "CTX_AREA_FK200": ""})
+    out = {}
+    if d.get("rt_cd") != "0":
+        return out
+    for r in d.get("output") or []:
+        no = (r.get("odno") or "").lstrip("0")
+        if not no: continue
+        out[no] = {"qty": int(float(r.get("ft_ccld_qty") or 0)), "price": float(r.get("ft_ccld_unpr3") or 0),
+                   "ord_qty": int(float(r.get("ft_ord_qty") or 0)), "status": r.get("prcs_stat_name") or ""}
+    return out
+
 def order(sym, side, qty, limit_price, excd=None):
     if os.path.exists("STOP"):
         raise RuntimeError("STOP 파일이 있어 주문을 막았습니다")

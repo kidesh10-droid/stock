@@ -60,12 +60,29 @@ def main():
     st = build()
     with open(os.path.join(REPO, "status.json"), "w", encoding="utf-8") as f:
         json.dump(st, f, ensure_ascii=False, indent=1)
+    try:
+        tp = os.path.join(HERE, "data", "us_trades.json"); T = json.load(open(tp))
+        try:
+            import us as _us
+            F = _us.fills()
+            for t in T:
+                f = F.get((t.get("odno") or "").lstrip("0"))
+                if f:
+                    t["fill_qty"] = f["qty"]; t["fill_price"] = f["price"]
+                    t["status"] = "체결" if f["qty"] and f["qty"] >= t["qty"] else ("부분체결" if f["qty"] else (f["status"] or t["status"]))
+            json.dump(T, open(tp, "w"), ensure_ascii=False)
+        except Exception as e:
+            print("체결 조회 생략:", e)
+        json.dump(T[-300:], open(os.path.join(REPO, "trades.json"), "w"), ensure_ascii=False)
+    except Exception:
+        pass
     hp = os.path.join(REPO, "history.json")
     try: hist = json.load(open(hp))
     except Exception: hist = []
     hist.append([st["updated"], st["total"]]); hist = hist[-4000:]
     json.dump(hist, open(hp, "w"))
     run("git", "add", "status.json", "history.json")
+    if os.path.exists(os.path.join(REPO, "trades.json")): run("git", "add", "trades.json")
     if run("git", "diff", "--cached", "--quiet").returncode == 0:
         print("변경 없음"); return
     run("git", "commit", "-q", "-m", "status " + st["updated"])

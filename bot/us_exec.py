@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 QFILE = os.path.expanduser("~/dash/bot/queue/us_orders.json")
 STATE = os.path.join(HERE, "data", "us_exec_state.json")
 LOG = os.path.join(HERE, "logs", "us_exec.log")
+TRADES = os.path.join(HERE, "data", "us_trades.json")
 MAX_ORDERS_PER_DAY = 20
 MAX_USD_PER_ORDER = 1000
 us.MAX_USD = MAX_USD_PER_ORDER
@@ -16,6 +17,13 @@ us.MAX_USD = MAX_USD_PER_ORDER
 def log(m):
     line = "%s %s" % (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), m)
     print(line); os.makedirs(os.path.dirname(LOG), exist_ok=True); open(LOG, "a", encoding="utf-8").write(line + "\n")
+
+def rec(**kw):
+    try: L = json.load(open(TRADES))
+    except Exception: L = []
+    kw["ts"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    L.append(kw); os.makedirs(os.path.dirname(TRADES), exist_ok=True)
+    json.dump(L[-1000:], open(TRADES, "w"), ensure_ascii=False)
 
 def st():
     try: return json.load(open(STATE))
@@ -42,8 +50,10 @@ def run_orders(dry):
         try:
             no = us.order(o["sym"], o["side"], int(o["qty"]), float(o["limit"]), o.get("ex", "NAS"))
             s["n"] += 1; log("주문 성공 #%s %s" % (no, msg))
+            rec(qid=q.get("id"), sym=o["sym"], ex=o.get("ex", "NAS"), side=o["side"], qty=int(o["qty"]), limit=float(o["limit"]), reason=o.get("reason", ""), odno=str(no), status="접수")
         except Exception as e:
             log("주문 실패 %s -> %s" % (msg, e))
+            rec(qid=q.get("id"), sym=o["sym"], ex=o.get("ex", "NAS"), side=o["side"], qty=int(o["qty"]), limit=float(o["limit"]), reason=o.get("reason", ""), odno="", status="실패", err=str(e)[:120])
     if not dry: s["done"].append(q.get("id")); s["done"] = s["done"][-50:]; save(s)
 
 def flatten(dry):
@@ -56,8 +66,11 @@ def flatten(dry):
         except Exception as e: log("시세 실패 %s %s" % (sym, e)); continue
         lp = round(p * 0.98, 2)
         if dry: log("[미리보기] 청산 %s %s주 %.2f" % (sym, q, lp)); continue
-        try: log("청산 주문 #%s %s %s주 %.2f" % (us.order(sym, "sell", q, lp, ex), sym, q, lp))
-        except Exception as e: log("청산 실패 %s %s" % (sym, e))
+        try:
+            no = us.order(sym, "sell", q, lp, ex); log("청산 주문 #%s %s %s주 %.2f" % (no, sym, q, lp))
+            rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason="당일 청산", odno=str(no), status="접수")
+        except Exception as e:
+            log("청산 실패 %s %s" % (sym, e)); rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason="당일 청산", odno="", status="실패", err=str(e)[:120])
 
 if __name__ == "__main__":
     dry = "--dry" in sys.argv
