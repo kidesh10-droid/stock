@@ -107,6 +107,10 @@ def script_save():
         p = store.load(b.get("pid", ""))
         new = scr.normalize(b.get("script") or {})
         old = {sc["id"]: sc["narration"] for sc in scr.all_scenes(p["script"] or {"sections": []})}
+        if len(scr.all_scenes(new)) != len(old):   # 장면 수가 바뀌면 번호가 밀리므로 음성·배경·이미지를 모두 초기화
+            p["audio"] = {}; p["bg"] = {}
+            for ext in ("jpg", "png"):
+                for f in __import__("glob").glob(store.path(p["id"], "assets", "*." + ext)): os.remove(f)
         for sc in scr.all_scenes(new):   # 대본이 바뀐 장면은 음성을 다시 만들어야 함
             if old.get(sc["id"]) != sc["narration"]: p["audio"].pop(sc["id"], None)
         p["script"] = new; store.save(p)
@@ -250,5 +254,5 @@ def download():
         if not name: return J({"error": "x"}, 400)
         f = store.path(pid, "out", name)
         if not os.path.isfile(f): return J({"error": "아직 만들어지지 않았습니다"}, 404)
-        return send_file(f, as_attachment=True, download_name="video_%s_%s" % (pid, name))
+        return send_file(f, as_attachment=request.args.get("inline") != "1", download_name="video_%s_%s" % (pid, name))
     except ValueError: return J({"error": "x"}, 400)

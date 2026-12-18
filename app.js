@@ -2,7 +2,7 @@
 'use strict';
 var ORD_TABS=[['api','API 등록·수집'],['dash','대시보드'],['orders','주문관리'],['collect','주문수집'],['inv','송장관리'],['sku','상품매칭'],['logs','수집기록'],['chs','판매처 설정'],['hub','바로가기']];
 var PAGE=/orders(\.html)?$/.test(location.pathname)?'orders':'main';
-var TABS=[['dash','대시보드'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['paper','모의 거래'],['man','수동 거래'],['lotto','로또 번호'],['sales','매출 전표'],['news','뉴스'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
+var TABS=[['dash','대시보드'],['vid','영상 만들기'],['all','합산'],['watch','관심종목'],['alert','조건 알림'],['bt','백테스트'],['paper','모의 거래'],['man','수동 거래'],['lotto','로또 번호'],['sales','매출 전표'],['news','뉴스'],['buy','신규 매수'],['btc','비트코인'],['pen','연금'],['ana','대응 분석'],['rl','실현손익'],['day','일자별 거래'],['msum','월별 집계'],['items','종목·평단'],['notes','매매일지'],['set','설정'],['help','사용 방법']];
 var AUTO=null;
 function autoOn(tk){return S.set.auto===true&&AUTO&&AUTO.prices&&AUTO.prices[tk]&&num(AUTO.prices[tk].p)>0;}
 function px(tk){return autoOn(tk)?num(AUTO.prices[tk].p):num(S.prices[tk]);}
@@ -1107,7 +1107,7 @@ function render(){
     if(sl){sl.textContent='← 주식 투자 장부로';sl.setAttribute('href','./');}}
   else{if(sl){sl.textContent='쿠팡 주문관리 →';sl.setAttribute('href','orders.html');}}
   if(PAGE!=='orders')TABS.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];if(x[0]===tab)b.className='on';b.onclick=function(){location.hash=x[0];};t.appendChild(b);});
-  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,bt:vBt,paper:vPaper,man:vMan,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
+  var fn={dash:vDash,all:vAll,news:vNews,watch:vWatch,alert:vAlert,bt:vBt,paper:vPaper,man:vMan,vid:vVid,lotto:vLotto,sales:vSales,ad:vAd,cp:vCp,oh:vOh,ana:vAna,rl:vRl,day:vDay,msum:vMsum,buy:vBuy,btc:vBtc,pen:vPen,items:vItems,notes:vNotes,set:vSet,help:vHelp}[tab];
   document.getElementById('main').innerHTML=fn();
   bind();
   if(tab==='set')document.getElementById('backup').value=JSON.stringify(S);
@@ -1155,6 +1155,7 @@ function bind(){
   if(tab==='bt')bindBt();
   if(tab==='paper')bindPaper();
   if(tab==='man')bindMan();
+  if(tab==='vid')bindVid();
   if(tab==='lotto')bindLotto();
   if(tab==='sales')bindSales();
   if(tab==='ad')bindAd();
@@ -1981,6 +1982,139 @@ function manResHtml(){
   if(!MAN.res.length)return '<div class="hmute">검색 결과가 없습니다. 티커나 6자리 코드로도 찾아 보세요.</div>';
   return MAN.res.map(function(x){return '<div class="hrow" style="grid-template-columns:1fr auto" data-mpick=\''+esc(JSON.stringify(x))+'\'><b>'+esc(x.sym)+' <span class="hmute">'+esc(x.name||'')+'</span></b><span class="hmute">'+(x.market==='KR'?'국내':x.ex)+'</span></div>';}).join('');
 }
+
+/* ===== 영상 만들기 (서버 대시보드 전용) ===== */
+var VID={sub:'make',st:null,err:'',proj:null,step:1,busy:false,msg:'',tr:{cat:'stock',days:'1',prov:'',res:null,err:''},
+  f:{person:'',topic:'',format:'short',length_sec:'60',audience:'30~40대',tone:'storyteller',refs:'',must:'',avoid:'',provider:''},loaded:false,vsel:'',vspeed:1.25};
+function vKo(n){n=+n||0;return n>=1e8?(n/1e8).toFixed(1)+'억':n>=1e4?(n/1e4).toFixed(1)+'만':String(n);}
+function vSet(m){VID.msg=m||'';var e=document.getElementById('vidMsg');if(e)e.textContent=VID.msg;}
+function vJob(jid,done,fail){(function t(){mApi('/api/video/job?id='+jid).then(function(j){
+  if(j.status==='run'){vSet((j.msgs||[]).slice(-1)[0]||'처리 중…');setTimeout(t,1500);}
+  else if(j.status==='done'){done(j.result);}else{fail(j.error||'실패');}}).catch(function(e){fail(String(e.message||e));});})();}
+function vFail(e){VID.busy=false;VID.err=String(e);VID.msg='';render();}
+function vLoadStatus(){mApi('/api/video/status').then(function(j){VID.st=j;VID.loaded=true;if(!VID.f.provider)VID.f.provider='';
+  var pid=null;try{pid=localStorage.getItem('vidPid');}catch(e){}
+  if(pid&&!VID.proj&&(j.projects||[]).some(function(x){return x.id===pid;}))vOpen(pid);else if(tab==='vid')render();}).catch(function(e){VID.loaded=true;VID.err=String(e.message||e);if(tab==='vid')render();});}
+function vOpen(pid){mApi('/api/video/project/'+pid).then(function(p){VID.proj=p;VID.vspeed=p.voice.speed;try{localStorage.setItem('vidPid',pid);}catch(e){}
+  VID.step=!p.script?1:Object.keys(p.audio||{}).length?(p.outputs&&p.outputs.zip?5:4):2;VID.sub='make';if(tab==='vid')render();}).catch(vFail);}
+function vScenes(){var o=[];((VID.proj&&VID.proj.script&&VID.proj.script.sections)||[]).forEach(function(s){s.scenes.forEach(function(c){o.push({sec:s.title,sc:c});});});return o;}
+function vVoiceOpts(sel){return ((VID.st&&VID.st.voices)||[]).map(function(v){return '<option value="'+esc(v.id)+'"'+(v.id===sel?' selected':'')+'>'+esc(v.name)+'</option>';}).join('');}
+function vProvOpts(sel){return '<option value="">자동 선택</option>'+((VID.st&&VID.st.providers)||[]).map(function(p){return '<option value="'+p.id+'"'+(p.id===sel?' selected':'')+'>'+esc(p.name)+'</option>';}).join('');}
+function vTop(){var s=VID.st,h='<div class="hbar"><div><b style="font-size:16px">영상 만들기</b> <span class="hmute">주제 찾기 → 대본 → 음성 → 영상 초안·캡컷용 ZIP</span></div><div class="hseg"><button class="hsb'+(VID.sub==='trend'?' on':'')+'" data-vsub="trend">화제 주제 찾기</button><button class="hsb'+(VID.sub==='make'?' on':'')+'" data-vsub="make">영상 제작</button></div></div>';
+  if(s){var w=[];if(!(s.providers||[]).length)w.push('AI 키가 없습니다. 서버에서 <code>python key_setup.py</code> 로 넣어 주세요.');
+    if(!s.tools.ffmpeg)w.push('ffmpeg 가 없습니다.');if(!s.tools.font)w.push('한글 폰트가 없습니다 (apt install fonts-noto-cjk).');if(!s.tools.edge_tts)w.push('edge-tts 가 없습니다 (pip install edge-tts).');
+    h+='<div class="hstat" style="margin:0"><span>AI <b>'+(((s.providers||[]).map(function(p){return esc(p.name);}).join(', '))||'없음')+'</b></span><span>유튜브 통계 <b>'+(s.youtube?'연결됨':'미연결')+'</b></span><span>음성 <b>'+(s.tools.edge_tts?'edge-tts':'없음')+'</b></span></div>';
+    if(w.length)h+='<div class="hp" style="border:1px solid var(--warn)"><div class="hmute" style="color:var(--warn)">'+w.join('<br>')+'</div></div>';}
+  if(VID.err)h+='<div class="hp" style="border:1px solid var(--pos)"><div style="color:var(--pos)">'+esc(VID.err)+' <button class="hsb" data-vclr="1">닫기</button></div></div>';
+  h+='<div class="hmute" id="vidMsg" style="min-height:18px">'+esc(VID.msg)+'</div>';return h;}
+function vVid(){
+  var h='<div class="hts">';
+  if(!window.SERVER_MODE)return h+'<div class="hbar"><b style="font-size:16px">영상 만들기</b></div><div class="hp"><div class="hsec">이 화면은 서버 대시보드에서만 쓸 수 있습니다</div><div class="hmute" style="line-height:1.7">AI 키와 영상 제작은 서버에서 처리해서, GitHub 주소(github.io)에서는 열 수 없습니다.<br>1) 터미널에서 <code>ssh -L 8080:127.0.0.1:8080 root@서버주소</code> 를 켜 둡니다.<br>2) 브라우저에서 <code>http://localhost:8080</code> 으로 들어가 이 탭을 여세요.</div></div></div>';
+  if(!VID.loaded){VID.loaded='wait';vLoadStatus();}
+  h+=vTop();
+  h+=VID.sub==='trend'?vTrend():vMake();
+  return h+'</div>';}
+function vTrend(){var T=VID.tr,cats=(VID.st&&VID.st.cats)||{};
+  var h='<div class="hp"><div class="hsec">어떤 화제를 찾을까요?</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label class="f">분야<select id="trCat">'+Object.keys(cats).map(function(k){return '<option value="'+k+'"'+(k===T.cat?' selected':'')+'>'+esc(cats[k])+'</option>';}).join('')+'</select></label>'
+   +'<div><div class="hmute">기간</div><div class="hseg" style="margin:4px 0 0">'+[['1','1일'],['7','7일'],['15','15일'],['30','한 달']].map(function(d){return '<button class="hsb'+(T.days===d[0]?' on':'')+'" data-vdays="'+d[0]+'">'+d[1]+'</button>';}).join('')+'</div></div>'
+   +'<label class="f">AI<select id="trProv">'+vProvOpts(T.prov)+'</select></label><button class="hsb on" id="trGo" style="padding:9px 18px"'+(VID.busy?' disabled':'')+'>'+(VID.busy?'찾는 중…':'화제 찾기')+'</button></div>'
+   +'<div class="hmute" style="margin-top:8px">AI가 검색해서 후보를 고르고'+((VID.st&&VID.st.youtube)?', 유튜브 통계(조회수·구독자 대비·상승 속도)를 붙입니다.':'. 유튜브 키가 없어 통계는 빠집니다.')+' 같은 조건은 6시간 동안 저장된 결과를 씁니다.</div></div>';
+  if(T.err)h+='<div class="hp"><div style="color:var(--pos)">'+esc(T.err)+'</div></div>';
+  var R=T.res;if(R){h+='<div class="hmute">'+esc(R.at)+' · '+esc(R.ai)+' · 후보 '+R.items.length+'개</div>';
+    R.items.forEach(function(it,i){var s=it.stats;
+      h+='<div class="hp"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="font-size:16px">'+(i+1)+'. '+esc(it.name)+'</b> <span class="hmute">'+esc(it.sub)+'</span></div><button class="hsb on" data-vmk="'+i+'">이 주제로 영상 만들기</button></div>';
+      if(s)h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0">'+[['총 조회수',vKo(s.total_views)],['최고 조회수',vKo(s.max_views)],['구독자 대비 최대',s.ratio_best+'배'],['상승 속도',vKo(s.speed)+'/일'],['참여율',s.engage+'%']].map(function(x){return '<div style="background:var(--bg);border-radius:10px;padding:8px 10px"><b>'+x[1]+'</b><div class="hmute">'+x[0]+'</div></div>';}).join('')+'</div>';
+      h+='<div style="margin:6px 0"><b>왜 지금?</b> '+esc(it.why_now)+'</div>';
+      if(it.caution)h+='<div class="hmute" style="color:var(--warn);margin:4px 0">⚠ '+esc(it.caution)+'</div>';
+      h+='<div class="hgrid"><div><div class="hsec">쇼츠 아이디어</div>'+it.shorts.map(function(x,j){return '<div class="vrow"><span>'+(j+1)+'. '+esc(x)+'</span><button class="hsb" data-vmk="'+i+'" data-videa="'+j+'">영상 만들기</button></div>';}).join('')+'<div class="hsec" style="margin-top:10px">키워드</div><div>'+it.keywords.map(function(k){return '<span class="hsb" style="display:inline-block;margin:2px">'+esc(k)+'</span>';}).join('')+'</div></div>';
+      if(s&&s.videos&&s.videos.length)h+='<div><div class="hsec">기간 내 상위 영상</div>'+s.videos.slice(0,6).map(function(v){return '<div class="vrow1"><a href="https://www.youtube.com/watch?v='+esc(v.id)+'" target="_blank" rel="noopener" style="color:var(--ink)">'+esc(v.title)+'</a><br><span class="hmute">'+esc(v.channel)+' · 조회 '+vKo(v.views)+(v.ratio?' · 구독자 대비 '+v.ratio+'배':'')+' · '+esc(v.date)+'</span></div>';}).join('')+'</div>';
+      h+='</div></div>';});
+    if(R.yt_error)h+='<div class="hmute" style="color:var(--warn)">일부 통계를 못 가져왔습니다: '+esc(R.yt_error)+'</div>';
+    if((R.sources||[]).length)h+='<div class="hp"><div class="hsec">검색 출처</div>'+R.sources.map(function(s){return '<div class="hmute"><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.title||s.url)+'</a></div>';}).join('')+'</div>';}
+  return h;}
+function vStepBar(){var n=['입력','리서치·대본','음성(TTS)','소재·컷 배치','내보내기'],p=VID.proj;
+  return '<div class="hseg" style="margin:0;flex-wrap:wrap">'+n.map(function(x,i){var ok=i===0||(p&&p.script&&(i<3||Object.keys(p.audio||{}).length));return '<button class="hsb'+(VID.step===i+1?' on':'')+'" data-vstep="'+(i+1)+'"'+(ok?'':' disabled')+'>'+(i+1)+' '+x+'</button>';}).join('')+'</div>';}
+function vMake(){var p=VID.proj,h='<div class="hp">'+vStepBar()+'</div>';
+  if(VID.step===1||!p)return h+vStep1();if(VID.step===2)return h+vStep2();if(VID.step===3)return h+vStep3();if(VID.step===4)return h+vStep4();return h+vStep5();}
+function vStep1(){var F=VID.f,L=[30,60,90,180,300,600],ps=(VID.st&&VID.st.projects)||[],tones=(VID.st&&VID.st.tones)||{};
+  var h='<div class="hp"><div class="hsec">무엇을 만들까요?</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">'
+   +'<label class="f">인물/대상 (선택)<input id="vf_person" value="'+esc(F.person)+'" placeholder="예: 테슬라, 쿠팡, 워런 버핏"></label><label class="f">주제 (필수)<input id="vf_topic" value="'+esc(F.topic)+'" placeholder="예: 모의투자 첫날 결과와 수수료의 함정"></label>'
+   +'<div><div class="hmute">형식</div><div class="hseg" style="margin:4px 0 0"><button class="hsb'+(F.format==='short'?' on':'')+'" data-vfmt="short">숏폼 (세로 9:16)</button><button class="hsb'+(F.format==='long'?' on':'')+'" data-vfmt="long">롱폼 (가로 16:9)</button></div></div>'
+   +'<label class="f">목표 길이<select id="vf_len">'+L.map(function(x){return '<option value="'+x+'"'+(String(x)===F.length_sec?' selected':'')+'>'+(x>=60?(x/60)+'분':x+'초')+'</option>';}).join('')+'</select></label>'
+   +'<label class="f">시청자<input id="vf_aud" value="'+esc(F.audience)+'"></label><label class="f">톤<select id="vf_tone">'+Object.keys(tones).map(function(k){return '<option value="'+k+'"'+(k===F.tone?' selected':'')+'>'+esc(tones[k])+'</option>';}).join('')+'</select></label>'
+   +'<label class="f">AI<select id="vf_prov">'+vProvOpts(F.provider)+'</select></label></div>'
+   +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px"><label class="f">참고 자료·메모 (URL 또는 꼭 들어갈 사실)<textarea id="vf_refs" rows="4">'+esc(F.refs)+'</textarea></label><label class="f">꼭 포함<textarea id="vf_must" rows="4">'+esc(F.must)+'</textarea></label><label class="f">제외<textarea id="vf_avoid" rows="4">'+esc(F.avoid)+'</textarea></label></div>'
+   +'<div class="hmute" style="margin:10px 0">오늘 날짜 기준으로 AI가 검색해 최신 사실을 확인하고, 확인되지 않은 소문·사생활은 쓰지 않도록 지시합니다. 그래도 공개 전에 사실 확인은 꼭 하세요.</div><button class="hsb on" id="vGo" style="padding:10px 22px"'+(VID.busy?' disabled':'')+'>'+(VID.busy?'만드는 중…':'리서치·대본 만들기')+'</button></div>';
+  if(ps.length)h+='<div class="hp"><div class="hsec">이전 프로젝트</div>'+ps.map(function(x){return '<div class="vrow" data-vopen="'+x.id+'"><b>'+esc(x.title||'(제목 없음)')+'</b><span class="hmute">'+esc(x.created)+'</span></div>';}).join('')+'</div>';
+  return h;}
+function vStep2(){var p=VID.proj,s=p.script,h='<div class="hp"><div class="hsec">영상 제목</div><input id="vs_title" value="'+esc(s.title)+'" style="width:100%;font-weight:700"><div class="hmute" style="margin-top:6px">AI: '+esc(p.ai)+' · 장면 '+vScenes().length+'개 · 예상 길이 약 '+Math.round(vEst())+'초 (목표 '+p.inputs.length_sec+'초)</div></div>';
+  if((s.facts||[]).length)h+='<div class="hp"><div class="hsec">최신 확인 사항 <span class="hmute">대본 작성일 '+esc(p.created.slice(0,10))+' 기준</span></div>'+s.facts.map(function(f){return '<div class="vrow1"><span>'+esc(f.text)+(f.date?' <span class="hmute">['+esc(f.date)+']</span>':'')+'</span><span class="hmute">'+esc(f.source)+'</span></div>';}).join('')+'</div>';
+  s.sections.forEach(function(sec,si){h+='<div class="hp"><div class="hsec">'+(si+1)+' '+esc(sec.title)+'</div>'+sec.scenes.map(function(c,ci){return '<div style="border-top:1px solid var(--bg);padding:10px 0"><div class="hmute">장면 '+c.id.slice(1)+' · <span id="vcnt_'+c.id+'">'+c.narration.length+'자</span><button class="hsb" style="float:right;margin-left:6px" data-vdel="'+si+','+ci+'">삭제</button></div>'
+      +'<textarea data-vn="'+si+','+ci+'" rows="3" style="width:100%">'+esc(c.narration)+'</textarea><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><input data-vv="'+si+','+ci+'" value="'+esc(c.visual)+'" placeholder="화면 지시"><input data-vo="'+si+','+ci+'" value="'+esc(c.on_screen)+'" placeholder="화면에 크게 보일 문구"></div>'
+      +'<div class="hmute" style="margin-top:4px">근거: '+(esc(c.source)||'-')+'</div><div style="display:flex;gap:6px;margin-top:6px"><input id="vrw_'+c.id+'" placeholder="수정 요청 (예: 더 짧게, 숫자 빼기)" style="flex:1"><button class="hsb" data-vrw="'+c.id+'">다시 쓰기</button></div></div>';}).join('')+'<button class="hsb" data-vadd="'+si+'">+ 장면 추가</button></div>';});
+  if((p.sources||[]).length)h+='<div class="hp"><div class="hsec">검색 출처</div>'+p.sources.map(function(x){return '<div class="hmute"><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title||x.url)+'</a></div>';}).join('')+'</div>';
+  return h+'<div class="hp" style="display:flex;gap:8px;flex-wrap:wrap"><button class="hsb on" id="vSave" style="padding:10px 20px">저장하고 음성 단계로</button><button class="hsb" id="vRegen">전체 다시 생성</button><button class="hsb" data-vtxt="1">대본 내려받기(.txt)</button></div>';}
+function vEst(){var sp=+VID.vspeed||1.25;return vScenes().reduce(function(a,x){return a+x.sc.narration.length;},0)/(4.6*sp);}
+function vStep3(){var p=VID.proj,A=p.audio||{},sc=vScenes(),n=sc.filter(function(x){return A[x.sc.id];}).length,tot=sc.reduce(function(a,x){return a+(A[x.sc.id]?A[x.sc.id].dur:0);},0);
+  var h='<div class="hp"><div class="hsec">장면별 음성 (TTS)</div><div class="hmute">'+n+'/'+sc.length+' 장면 생성됨 · 총 '+Math.round(tot)+'초. 속도를 바꾸면 전체를 다시 만듭니다.</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0"><label class="f">음성<select id="vv_voice">'+vVoiceOpts(p.voice.name)+'</select></label>'
+   +'<label class="f">재생 배속 <b id="vv_sp_l">'+(+VID.vspeed).toFixed(2)+'x</b><input type="range" id="vv_sp" min="1" max="2" step="0.05" value="'+VID.vspeed+'"></label></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="hsb" id="vTtsMiss"'+(VID.busy?' disabled':'')+'>빈 장면만 생성 ('+(sc.length-n)+')</button><button class="hsb on" id="vTtsAll"'+(VID.busy?' disabled':'')+'>전체 생성 (덮어쓰기)</button></div></div>';
+  sc.forEach(function(x){var a=A[x.sc.id];h+='<div class="hp"><div class="hmute">장면 '+x.sc.id.slice(1)+' · '+esc(x.sec)+(a?' · '+a.dur+'초':' · 아직 없음')+'</div><div style="margin:4px 0">'+esc(x.sc.narration)+'</div>'+(a?'<audio controls preload="none" src="/api/video/audio?pid='+p.id+'&sid='+x.sc.id+'&t='+a.dur+'" style="width:100%"></audio>':'')+'<button class="hsb" data-vtts1="'+x.sc.id+'"'+(VID.busy?' disabled':'')+'>'+(a?'다시 생성':'생성')+'</button></div>';});
+  return h+'<div class="hp"><button class="hsb on" id="vTo4" style="padding:10px 20px"'+(n<sc.length?' disabled':'')+'>소재·컷 단계로</button>'+(n<sc.length?' <span class="hmute">모든 장면의 음성이 있어야 넘어갈 수 있습니다</span>':'')+'</div>';}
+function vStep4(){var p=VID.proj,TH={navy:'#284682',wine:'#782440',forest:'#1e6446',sun:'#aa641e',violet:'#5a3296',slate:'#3c4656'},h='<div class="hp"><div class="hsec">장면별 배경</div><div class="hmute">배경 색을 고르거나 직접 가진 이미지를 올리세요. 이미지는 어둡게 깔리고 위에 자막이 올라갑니다. 저작권이 없는 이미지(직접 찍은 것, 무료 라이선스)만 쓰세요.</div></div>';
+  vScenes().forEach(function(x,i){var id=x.sc.id,cur=(p.bg[id]||{}).theme||Object.keys(TH)[i%6];
+    h+='<div class="hp"><div class="hmute">장면 '+id.slice(1)+' · '+esc(x.sec)+'</div><div style="margin:4px 0">'+esc(x.sc.narration)+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+     +Object.keys(TH).map(function(k){return '<button data-vth="'+id+','+k+'" title="'+k+'" style="width:28px;height:28px;border-radius:50%;background:'+TH[k]+';border:'+(cur===k?'3px solid var(--ink)':'1px solid var(--bg)')+';cursor:pointer"></button>';}).join('')
+     +'<label class="hsb" style="cursor:pointer">이미지 올리기<input type="file" accept="image/*" data-vup="'+id+'" style="display:none"></label><button class="hsb" data-vimgdel="'+id+'">이미지 제거</button><img src="/api/video/asset?pid='+p.id+'&sid='+id+'&t='+(VID['up_'+id]||0)+'" style="height:44px;border-radius:6px" onerror="this.style.display=\'none\'"></div></div>';});
+  return h+'<div class="hp"><button class="hsb on" id="vTo5" style="padding:10px 20px">내보내기 단계로</button></div>';}
+function vStep5(){var p=VID.proj,o=p.outputs||{},id=p.id,dl=function(k,t){return '<a class="hsb on" style="text-decoration:none;display:inline-block" href="/api/video/download?pid='+id+'&kind='+k+'">'+t+'</a>';};
+  var h='<div class="hp"><div class="hsec">영상 초안과 캡컷용 패키지</div><div class="hmute">영상 초안은 배경 + 큰 자막 + 음성으로 만든 기본형입니다. 캡컷용 ZIP에는 장면별 음성(WAV), 자막(SRT), 대본, 올린 이미지가 들어 있어 편집 프로그램에서 다듬을 수 있습니다. 길이에 따라 1~5분 걸립니다.</div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="hsb on" id="vRender"'+(VID.busy?' disabled':'')+' style="padding:10px 20px">'+(VID.busy?'만드는 중…':'영상 초안 + ZIP 만들기')+'</button><button class="hsb" id="vRenderZip"'+(VID.busy?' disabled':'')+'>ZIP만 (빠름)</button></div></div>';
+  if(o.zip)h+='<div class="hp"><div class="hsec">완성 파일 <span class="hmute">'+esc(o.at||'')+'</span></div>'+(o.mp4?'<video controls style="display:block;margin:0 auto;max-width:100%;max-height:520px;border-radius:12px;background:#000" src="/api/video/download?pid='+id+'&kind=mp4&inline=1"></video>':'')+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+(o.mp4?dl('mp4','영상(mp4) 받기'):'')+dl('zip','캡컷용 ZIP 받기')+dl('srt','자막(SRT)')+dl('txt','대본(txt)')+'</div></div>';
+  return h;}
+function vReadForm(){var g=function(i){var e=document.getElementById(i);return e?e.value:'';},F=VID.f;
+  F.person=g('vf_person');F.topic=g('vf_topic');F.audience=g('vf_aud');F.length_sec=g('vf_len')||F.length_sec;F.tone=g('vf_tone')||F.tone;F.provider=g('vf_prov');F.refs=g('vf_refs');F.must=g('vf_must');F.avoid=g('vf_avoid');}
+function vReadScript(){var s=VID.proj.script,r=document.getElementById('vs_title');if(r)s.title=r.value;
+  document.querySelectorAll('[data-vn]').forEach(function(e){var k=e.dataset.vn.split(',');s.sections[k[0]].scenes[k[1]].narration=e.value;});
+  document.querySelectorAll('[data-vv]').forEach(function(e){var k=e.dataset.vv.split(',');s.sections[k[0]].scenes[k[1]].visual=e.value;});
+  document.querySelectorAll('[data-vo]').forEach(function(e){var k=e.dataset.vo.split(',');s.sections[k[0]].scenes[k[1]].on_screen=e.value;});}
+function vSaveScript(then){vReadScript();mApi('/api/video/script/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pid:VID.proj.id,script:VID.proj.script})}).then(function(){return mApi('/api/video/project/'+VID.proj.id);}).then(function(p){VID.proj=p;then&&then();}).catch(vFail);}
+function vRefresh(){return mApi('/api/video/project/'+VID.proj.id).then(function(p){VID.proj=p;});}
+function vPost(path,body){return mApi(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});}
+function vRun(path,body,done){VID.busy=true;VID.err='';render();vPost(path,body).then(function(j){vJob(j.job,function(r){VID.busy=false;vSet('');done&&done(r);},vFail);}).catch(vFail);}
+function bindVid(){
+  if(!window.SERVER_MODE)return;var root=document.querySelector('.hts');if(!root)return;
+  document.querySelectorAll('[data-vn]').forEach(function(e){e.oninput=function(){var c=document.getElementById('vcnt_'+VID.proj.script.sections[e.dataset.vn.split(',')[0]].scenes[e.dataset.vn.split(',')[1]].id);if(c)c.textContent=e.value.length+'자';};});
+  var sp=document.getElementById('vv_sp');if(sp)sp.oninput=function(){VID.vspeed=+sp.value;var l=document.getElementById('vv_sp_l');if(l)l.textContent=(+sp.value).toFixed(2)+'x';};
+  document.querySelectorAll('[data-vup]').forEach(function(e){e.onchange=function(){var f=e.files&&e.files[0];if(!f)return;if(f.size>8*1024*1024){VID.err='이미지는 8MB 이하만 올릴 수 있습니다';render();return;}
+    fetch('/api/video/upload?pid='+VID.proj.id+'&sid='+e.dataset.vup,{method:'POST',headers:{'X-Paper':'1'},body:f}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'올리기 실패');});}).then(function(){VID['up_'+e.dataset.vup]=Date.now();render();}).catch(function(x){vFail(x.message);});};});
+  var tc=document.getElementById('trCat');if(tc)tc.onchange=function(){VID.tr.cat=tc.value;};var tp=document.getElementById('trProv');if(tp)tp.onchange=function(){VID.tr.prov=tp.value;};
+  root.onclick=function(e){var t=e.target.closest('button,[data-vopen],a');if(!t||t.tagName==='A'||t.disabled)return;var d=t.dataset,id=t.id;
+    if(d.vclr){VID.err='';render();return;}
+    if(d.vsub){VID.sub=d.vsub;render();return;}
+    if(d.vdays){VID.tr.days=d.vdays;render();return;}
+    if(id==='trGo'){VID.tr.err='';VID.tr.res=null;VID.busy=true;render();vPost('/api/video/trending',{cat:VID.tr.cat,days:VID.tr.days,provider:VID.tr.prov}).then(function(j){vJob(j.job,function(r){VID.busy=false;VID.tr.res=r;vSet('');render();},function(er){VID.busy=false;VID.tr.err=er;VID.msg='';render();});}).catch(function(er){VID.busy=false;VID.tr.err=String(er.message||er);render();});return;}
+    if(d.vmk!==undefined){var it=VID.tr.res.items[+d.vmk];VID.f.person=it.name;VID.f.topic=d.videa!==undefined?it.shorts[+d.videa]:(it.shorts[0]||it.name);VID.f.refs=it.why_now;VID.f.avoid=it.caution||'';VID.sub='make';VID.step=1;VID.proj=null;render();return;}
+    if(d.vfmt){vReadForm();VID.f.format=d.vfmt;render();return;}
+    if(d.vopen||t.dataset.vopen){vOpen(t.dataset.vopen);return;}
+    if(d.vstep){if(VID.step===2&&VID.proj&&VID.proj.script)vReadScript();VID.step=+d.vstep;render();return;}
+    if(id==='vGo'){vReadForm();if(!VID.f.topic.trim()){VID.err='주제를 입력해 주세요';render();return;}VID.busy=true;VID.err='';render();
+      vPost('/api/video/project',VID.f).then(function(p){VID.proj=p;try{localStorage.setItem('vidPid',p.id);}catch(x){}return vPost('/api/video/script',{pid:p.id});}).then(function(j){vJob(j.job,function(){vRefresh().then(function(){VID.busy=false;VID.step=2;VID.vspeed=VID.proj.voice.speed;vSet('');vLoadStatusQuiet();render();});},vFail);}).catch(vFail);return;}
+    if(id==='vRegen'){vRun('/api/video/script',{pid:VID.proj.id},function(){vRefresh().then(function(){render();});});return;}
+    if(id==='vSave'){vSaveScript(function(){VID.step=3;render();});return;}
+    if(d.vtxt){vSaveScript(function(){location.href='/api/video/download?pid='+VID.proj.id+'&kind=txt';});return;}
+    if(d.vdel){vReadScript();var k=d.vdel.split(',');VID.proj.script.sections[k[0]].scenes.splice(+k[1],1);if(!VID.proj.script.sections[k[0]].scenes.length)VID.proj.script.sections.splice(+k[0],1);render();return;}
+    if(d.vadd!==undefined){vReadScript();VID.proj.script.sections[+d.vadd].scenes.push({id:'s99',narration:'새 장면의 내레이션을 입력하세요.',visual:'',on_screen:'',source:''});render();return;}
+    if(d.vrw){vReadScript();var ins=(document.getElementById('vrw_'+d.vrw)||{}).value||'';VID.busy=true;render();vSaveScript(function(){vPost('/api/video/scene/rewrite',{pid:VID.proj.id,sid:d.vrw,instruction:ins}).then(function(j){vJob(j.job,function(r){VID.busy=false;var s=VID.proj.script;s.sections.forEach(function(sec){sec.scenes.forEach(function(c){if(c.id===d.vrw){c.narration=r.narration;if(r.visual)c.visual=r.visual;c.on_screen=r.on_screen;c.source=r.source;}});});render();},vFail);}).catch(vFail);});return;}
+    if(id==='vTtsAll'||id==='vTtsMiss'||d.vtts1){var v=(document.getElementById('vv_voice')||{}).value;vRun('/api/video/tts',{pid:VID.proj.id,voice:v,speed:VID.vspeed,missing:id==='vTtsMiss',sid:d.vtts1||undefined},function(){vRefresh().then(function(){render();});});return;}
+    if(id==='vTo4'){VID.step=4;render();return;}if(id==='vTo5'){VID.step=5;render();return;}
+    if(d.vth){var q=d.vth.split(',');vPost('/api/video/bg',{pid:VID.proj.id,sid:q[0],theme:q[1]}).then(vRefresh).then(function(){render();}).catch(vFail);return;}
+    if(d.vimgdel){vPost('/api/video/bg',{pid:VID.proj.id,sid:d.vimgdel,clear_image:true}).then(function(){VID['up_'+d.vimgdel]=Date.now();render();}).catch(vFail);return;}
+    if(id==='vRender'||id==='vRenderZip'){vRun('/api/video/render',{pid:VID.proj.id,video:id==='vRender'},function(){vRefresh().then(function(){render();});});return;}
+  };
+  var tab1=document.querySelectorAll('[data-vopen]');tab1.forEach(function(e){e.onclick=function(){vOpen(e.dataset.vopen);};});
+}
+function vLoadStatusQuiet(){mApi('/api/video/status').then(function(j){VID.st=j;}).catch(function(){});}
+
 function manLiveLoad(){mApi('/api/paper/live').then(function(j){MAN.live=j;if(tab==='man'&&!MAN.confirm)render();}).catch(function(e){MAN.err=String(e.message||e);if(tab==='man')render();});}
 function manPick(x){
   MAN.sel=x;MAN.quote=null;MAN.bars=null;MAN.err='';MAN.msg='';MAN.confirm=false;MAN.limit='';
