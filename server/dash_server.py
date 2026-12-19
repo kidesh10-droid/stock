@@ -195,23 +195,106 @@ def same_origin_ok():
     return oh in {request.host, request.headers.get("X-Forwarded-Host", "")}
 
 
-@app.before_request
-def auth():
-    if request.path == "/health":
-        return None
+SESS_DAYS = 30
+SKEY = hmac.new(PASS.encode(), b"dash-session-v1", "sha256").digest()
+
+
+def make_cookie():
+    ts = str(int(time.time()))
+    return ts + "." + hmac.new(SKEY, ts.encode(), "sha256").hexdigest()
+
+
+def cookie_ok(v):
+    try:
+        ts, sig = (v or "").split(".", 1)
+        if not hmac.compare_digest(sig, hmac.new(SKEY, ts.encode(), "sha256").hexdigest()):
+            return False
+        return 0 <= time.time() - int(ts) < SESS_DAYS * 86400
+    except Exception:
+        return False
+
+
+def safe_next(n):
+    n = n or "/"
+    return n if n.startswith("/") and not n.startswith("//") and "\\" not in n and not n.startswith("/login") else "/"
+
+
+LOGIN_HTML = """<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>로그인</title><style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#16161b;color:#eceef3;font:16px/1.5 -apple-system,"Noto Sans KR",sans-serif}
+form{width:min(340px,86vw);background:#202026;border-radius:16px;padding:26px 22px}
+h1{font-size:19px;margin:0 0 16px}input{width:100%;box-sizing:border-box;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #34343d;background:#2a2a32;color:#eceef3;font-size:16px}
+button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:#6b8cff;color:#fff;font-size:16px;font-weight:600}
+.e{color:#ff8a8a;font-size:14px;margin:8px 0 0}</style></head><body>
+<form method="post" action="/login"><h1>대시보드 로그인</h1>
+<input name="username" autocomplete="username" value="admin" autocapitalize="none">
+<input name="password" type="password" autocomplete="current-password" placeholder="비밀번호" autofocus>
+<input type="hidden" name="next" value="__NEXT__">__ERR__<button type="submit">로그인</button></form></body></html>"""
+
+
+def login_page(err="", nxt="/", status=200):
+    h = LOGIN_HTML.replace("__NEXT__", re.sub(r'[^A-Za-z0-9_./?=&%-]', "", nxt)).replace("__ERR__", '<div class="e">%s</div>' % err if err else "")
+    return Response(h, status, {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"})
+
+
+def blocked(ip):
     now = time.time()
-    ip = client_ip()
     GFAILS[:] = [t for t in GFAILS if now - t < FAIL_WINDOW]
     FAILS[ip] = [t for t in FAILS.get(ip, []) if now - t < FAIL_WINDOW]
-    if len(FAILS[ip]) >= FAIL_PER_IP or len(GFAILS) >= FAIL_GLOBAL:
+    return len(FAILS[ip]) >= FAIL_PER_IP or len(GFAILS) >= FAIL_GLOBAL
+
+
+def fail(ip):
+    now = time.time()
+    FAILS.setdefault(ip, []).append(now); GFAILS.append(now); time.sleep(1.0)
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    ip = client_ip()
+    nxt = safe_next(request.values.get("next"))
+    if request.method == "GET":
+        return login_page("", nxt)
+    if blocked(ip):
+        return login_page("로그인 시도가 너무 많습니다. 10분 뒤에 다시 시도해 주세요", nxt, 429)
+    u = request.form.get("username", "").strip(); p = request.form.get("password", "")
+    if hmac.compare_digest(u, USER) and hmac.compare_digest(p, PASS):
+        FAILS.pop(ip, None)
+        r = Response("", 303, {"Location": nxt, "cache-control": "no-store"})
+        secure = request.headers.get("X-Forwarded-Proto", request.scheme) == "https"
+        r.set_cookie("dsess", make_cookie(), max_age=SESS_DAYS * 86400, httponly=True, secure=secure, samesite="Lax", path="/")
+        return r
+    fail(ip)
+    return login_page("아이디 또는 비밀번호가 맞지 않습니다", nxt, 401)
+
+
+@app.route("/logout")
+def logout():
+    r = Response("", 303, {"Location": "/login"})
+    r.delete_cookie("dsess", path="/")
+    return r
+
+
+@app.before_request
+def auth():
+    if request.path in ("/health", "/login"):
+        return None
+    ip = client_ip()
+    if blocked(ip):
         return Response("로그인 시도가 너무 많습니다. 10분 뒤에 다시 시도해 주세요", 429, {"Retry-After": "600"})
+    if cookie_ok(request.cookies.get("dsess")):
+        return None
     a = request.authorization
-    ok = a and a.type == "basic" and hmac.compare_digest(a.username or "", USER) and hmac.compare_digest(a.password or "", PASS)
-    if not ok:
-        if a:  # 비밀번호를 입력했는데 틀린 경우만 실패로 센다 (처음 로그인창이 뜨는 요청은 제외)
-            FAILS[ip].append(now); GFAILS.append(now); time.sleep(1.0)
+    if a and a.type == "basic":
+        if hmac.compare_digest(a.username or "", USER) and hmac.compare_digest(a.password or "", PASS):
+            FAILS.pop(ip, None)
+            return None
+        fail(ip)
         return Response("로그인이 필요합니다", 401, {"WWW-Authenticate": 'Basic realm="dashboard"'})
-    FAILS.pop(ip, None)
+    if request.path.startswith("/api/"):
+        return Response(json.dumps({"error": "login"}), 401, {"content-type": "application/json"})
+    nxt = request.full_path.rstrip("?")
+    return Response("", 303, {"Location": "/login?next=" + __import__("urllib.parse", fromlist=["x"]).quote(safe_next(nxt), safe="/")})
 
 
 @app.after_request
