@@ -5,6 +5,11 @@
 import os, sys, json, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(HERE, ".env"))
+except Exception:
+    pass
 STOP_FILE = os.path.join(HERE, "STOP")
 LIMITS_ENV = {"DAILY_MAX_LOSS_USD": 150.0, "MAX_DAILY_BUY_USD": 8000.0, "MAX_ORDERS_PER_DAY": 20, "MAX_ORDER_USD": 1000.0, "MAX_FAILS": 3, "MAX_OPEN_SYMBOLS": 10}
 USAGE = os.path.join(HERE, "data", "safety_usage.json")
