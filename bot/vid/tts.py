@@ -34,6 +34,7 @@ def duration(path):
     except Exception: raise RuntimeError("오디오 길이를 읽지 못했습니다")
 
 
-def to_wav(mp3, wav):
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3, "-ar", "44100", "-ac", "1", wav], capture_output=True, text=True)
+def to_wav(mp3, wav, whole_dur=None):
+    af = ["-af", "apad=whole_dur=%.3f" % whole_dur] if whole_dur else []
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3] + af + ["-ar", "44100", "-ac", "1", wav], capture_output=True, text=True)
     if r.returncode: raise RuntimeError("wav 변환 실패: " + r.stderr[-150:])

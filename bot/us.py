@@ -47,8 +47,10 @@ def fills(days=3):
     return out
 
 def order(sym, side, qty, limit_price, excd=None):
-    if os.path.exists("STOP"):
-        raise RuntimeError("STOP 파일이 있어 주문을 막았습니다")
+    if side == "buy":
+        import safety
+        r = safety.stopped()
+        if r: raise RuntimeError("중단 스위치로 신규 매수가 막혔습니다: " + r)
     if side == "buy" and qty * limit_price > MAX_USD:  # 청산(매도)은 한도 예외
         raise RuntimeError("1회 주문 한도(%d달러) 초과" % MAX_USD)
     ex = EXCH[excd or _excd(sym)]

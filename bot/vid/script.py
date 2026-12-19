@@ -33,13 +33,13 @@ def make_script(inp, provider=None):
 
 규칙:
 1. 구성은 오프닝 → 본론 {n_sec - 2}개 이상 → 마무리, 섹션 약 {n_sec}개. 첫 장면은 시청자가 멈추게 하는 한 문장.
-2. 장면(scene)마다 narration(읽을 문장, 1~3문장), visual(그 장면에 깔 화면 지시: 어떤 자료화면/문구/그래픽), on_screen(화면에 크게 보일 짧은 문구 20자 이내, 없으면 빈 문자열), source(근거 출처 이름, 없으면 빈 문자열)를 씁니다.
+2. 장면(scene)마다 narration(읽을 문장, 1~3문장), visual(그 장면에 깔 화면 지시: 어떤 자료화면/문구/그래픽), on_screen(화면에 크게 보일 짧은 문구 20자 이내, 없으면 빈 문자열), source(근거 출처 이름, 없으면 빈 문자열), stock(그 장면에 어울리는 무료 스톡영상 검색어, 영어 2~4단어, 구체적인 사물·장소·동작, 예: "ocean waves sunset")를 씁니다.
 3. 숫자·날짜·고유명사는 검색으로 확인된 것만 씁니다. 불확실하면 쓰지 말고 facts 에서 빼세요.
 4. 전체 narration 글자 수를 {tc}자 안팎(±15%)으로 맞춥니다.
 5. facts 는 대본이 의존하는 최신 확인 사항 3~6개 (text, date: 사건 시점 'YYYY-MM' 또는 빈 문자열, source).
 
 JSON 형식:
-{{"title":"영상 제목(40자 이내)","facts":[{{"text":"","date":"","source":""}}],"sections":[{{"title":"섹션명","scenes":[{{"narration":"","visual":"","on_screen":"","source":""}}]}}]}}"""
+{{"title":"영상 제목(40자 이내)","facts":[{{"text":"","date":"","source":""}}],"sections":[{{"title":"섹션명","scenes":[{{"narration":"","visual":"","on_screen":"","source":"","stock":""}}]}}]}}"""
     text, src, used = llm.ask(prompt, SYSTEM, search=True, provider=provider)
     data = llm.parse_json(text)
     return normalize(data), src, used
@@ -55,7 +55,7 @@ def normalize(d):
             nar = str(sc.get("narration") or "").strip()
             if not nar: continue
             n += 1
-            scenes.append({"id": "s%02d" % n, "narration": nar, "visual": str(sc.get("visual") or ""), "on_screen": str(sc.get("on_screen") or "")[:40], "source": str(sc.get("source") or "")})
+            scenes.append({"id": "s%02d" % n, "narration": nar, "visual": str(sc.get("visual") or ""), "on_screen": str(sc.get("on_screen") or "")[:40], "source": str(sc.get("source") or ""), "stock": str(sc.get("stock") or "")[:60]})
         if scenes: secs.append({"title": str(s.get("title") or ""), "scenes": scenes})
     if not secs: raise RuntimeError("대본이 비어 있습니다. 다시 생성해 주세요.")
     facts = [{"text": str(f.get("text") or ""), "date": str(f.get("date") or ""), "source": str(f.get("source") or "")} for f in (d.get("facts") or []) if isinstance(f, dict)]

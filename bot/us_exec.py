@@ -3,7 +3,7 @@
 #   python us_exec.py --flatten  : 보유 전량 청산(당일 마감용)
 #   python us_exec.py --dry      : 전송 없이 미리보기
 import os, sys, json, subprocess, datetime
-import kis, us
+import kis, us, safety
 try:
     import notify
 except Exception:
@@ -47,25 +47,61 @@ def count(s):
     if s["day"] != today: s["day"] = today; s["n"] = 0
     return s
 
+def safety_realized():
+    """오늘 거래의 확정 손익(달러, 비용 가정 포함). 체결가 조회 실패 시 지정가 기준."""
+    try: T = json.load(open(TRADES))
+    except Exception: return 0.0
+    today = datetime.date.today().isoformat()
+    R = [t for t in T if t.get("ts", "").startswith(today) and t.get("status") != "실패"]
+    try: F = us.fills(2)
+    except Exception: F = {}
+    rt = (float(os.environ.get("FEE_PCT") or 0.25) + float(os.environ.get("FX_PCT") or 0.10)) / 100
+    pos = {}
+    for t in R:
+        f = F.get(str(t.get("odno", "")).lstrip("0"))
+        q, px = (f["qty"], f["price"]) if f and f["qty"] > 0 else (int(t["qty"]), float(t["limit"]))
+        p = pos.setdefault(t["sym"], {"bq": 0, "bc": 0.0, "sq": 0, "sc": 0.0})
+        if t["side"] == "buy": p["bq"] += q; p["bc"] += q * px
+        else: p["sq"] += q; p["sc"] += q * px
+    tot = 0.0
+    for p in pos.values():
+        m = min(p["bq"], p["sq"])
+        if m > 0:
+            b = p["bc"] / p["bq"]; sv = p["sc"] / p["sq"]; tot += (sv - b) * m - (b * m + sv * m) * rt
+    return tot
+
 def run_orders(dry):
     subprocess.run(["git", "-C", os.path.expanduser("~/dash"), "pull", "-q"])
     try: q = json.load(open(QFILE))
     except Exception: print("주문서 없음"); return
     s = count(st())
     if q.get("id") in s["done"]: print("이미 실행한 주문서:", q.get("id")); return
+    nsym, tpnl = None, None
+    try:
+        hb = [h for h in (us.balance().get("output1") or []) if int(float(h.get("ovrs_cblc_qty") or 0)) > 0]
+        nsym = len(hb); tpnl = sum(float(h.get("frcr_evlu_pfls_amt") or 0) for h in hb) + safety_realized()
+    except Exception as e: log("안전장치용 잔고 조회 실패(한도 일부만 적용): %s" % str(e)[:80])
     for o in q.get("orders", []):
         if s["n"] >= MAX_ORDERS_PER_DAY: log("하루 주문 한도 초과, 중단"); break
+        if o["side"] == "buy":
+            ok, why = safety.pre_buy(o["sym"], int(o["qty"]), float(o["limit"]), nsym or 0, tpnl)
+            if not ok:
+                log("안전장치로 매수 건너뜀 %s %s주: %s" % (o["sym"], o["qty"], why)); tg("🛡️ 안전장치로 매수 건너뜀 %s %s주\n사유: %s" % (o["sym"], o["qty"], why))
+                if "하루 최대 손실" in why: safety.trip(why, tg)
+                continue
         msg = "%s %s %s주 지정가 %s (%s)" % (o["side"], o["sym"], o["qty"], o["limit"], o.get("reason", ""))
         if dry: log("[미리보기] " + msg); continue
         try:
             no = us.order(o["sym"], o["side"], int(o["qty"]), float(o["limit"]), o.get("ex", "NAS"))
-            s["n"] += 1; log("주문 성공 #%s %s" % (no, msg))
+            s["n"] += 1; safety.record(o["side"], int(o["qty"]) * float(o["limit"]), True); log("주문 성공 #%s %s" % (no, msg))
             rec(qid=q.get("id"), sym=o["sym"], ex=o.get("ex", "NAS"), side=o["side"], qty=int(o["qty"]), limit=float(o["limit"]), reason=o.get("reason", ""), odno=str(no), status="접수")
             tg("%s %s %s주 주문 접수 (지정가 $%s)\n이유: %s" % ("📈 매수" if o["side"] == "buy" else "📉 매도", o["sym"], o["qty"], o["limit"], o.get("reason", "-")))
         except Exception as e:
-            log("주문 실패 %s -> %s" % (msg, e))
+            log("주문 실패 %s -> %s" % (msg, e)); safety.record(o["side"], 0, False)
+            if safety.too_many_fails(): safety.trip("주문이 연속 %d번 실패" % safety.lim("MAX_FAILS"), tg)
             rec(qid=q.get("id"), sym=o["sym"], ex=o.get("ex", "NAS"), side=o["side"], qty=int(o["qty"]), limit=float(o["limit"]), reason=o.get("reason", ""), odno="", status="실패", err=str(e)[:120])
             tg("⚠️ 주문 실패 %s %s %s주\n사유: %s" % (o["side"], o["sym"], o["qty"], str(e)[:120]))
+            if safety.stopped() and o["side"] == "buy": log("중단 스위치 작동, 남은 매수 주문 중지"); break
     if not dry: s["done"].append(q.get("id")); s["done"] = s["done"][-50:]; save(s)
 
 def flatten(dry):
