@@ -1985,7 +1985,8 @@ function manResHtml(){
 }
 
 
-function srvBase(){try{return (localStorage.getItem('srvUrl')||'').replace(/\/+$/,'');}catch(e){return '';}}
+var SRV_DEFAULT='https://kidesh-331851.tail5b97a2.ts.net';
+function srvBase(){try{return (localStorage.getItem('srvUrl')||SRV_DEFAULT).replace(/\/+$/,'');}catch(e){return SRV_DEFAULT;}}
 function vLaunch(){var u=srvBase();
   return '<div class="hbar"><b style="font-size:16px">영상 만들기</b></div><div class="hp"><div class="hsec">내 서버의 영상 만들기 페이지로 이동</div><div class="hmute" style="line-height:1.7">AI 키와 영상 제작은 내 서버에서 돌아가서, 서버 주소를 한 번만 저장해 두면 폰·PC 어디서든 열립니다. 로그인 창이 뜨면 대시보드 아이디와 비밀번호를 입력하세요.</div>'
    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><input id="srvUrl" value="'+esc(u)+'" placeholder="https://서버이름.xxxx.ts.net" style="flex:1;min-width:240px"><button class="hsb on" id="srvGo" style="padding:9px 18px">저장하고 열기</button></div>'
@@ -2016,7 +2017,7 @@ function vTop(){var s=VID.st,h='<div class="hbar"><div><b style="font-size:16px"
   h+='<div class="hmute" id="vidMsg" style="min-height:18px">'+esc(VID.msg)+'</div>';return h;}
 function vVid(){
   var h='<div class="hts">';
-  if(!window.SERVER_MODE)return h+vLaunch()+'</div>';
+  if(!window.SERVER_MODE){if(PAGE==='video'&&location.hash!=='#set'&&srvBase()){location.replace(srvBase()+'/video.html');return h+'<div class="hmute" style="padding:20px">내 서버로 이동 중…</div></div>';}return h+vLaunch()+'</div>';}
   if(!VID.loaded){VID.loaded='wait';vLoadStatus();}
   h+=vTop();
   h+=VID.sub==='trend'?vTrend():vMake();
