@@ -200,9 +200,55 @@ def report(kr_only=False):
     tg("\n".join(lines)); print("\n".join(lines))
 
 
+def daily():
+    """장마감 종합(국장 마감 후): 미장(오늘 아침 마감분) + 국장 + 합산 + 최근 일자별 표."""
+    now = datetime.datetime.now(); today = now.date().isoformat()
+    lines = ["📊 오늘의 종합 마감 (%s)" % today]
+    net = 0.0; cum_kr = 0.0
+    try: T = json.load(open(TRADES))
+    except Exception: T = []
+    from_ts = (now - datetime.timedelta(hours=18)).strftime("%Y-%m-%d %H:%M:%S")
+    R = [t for t in T if t.get("ts", "") >= from_ts]
+    if R:
+        try:
+            l, net = us_section(R); lines += l
+        except Exception as e: lines.append("미장 집계 실패: %s" % str(e)[:80])
+    else:
+        lines.append("🇺🇸 미장: 오늘 매매 없음")
+    lines.append("")
+    try:
+        l, cum_kr = kr_section(); lines += l
+    except Exception as e: lines.append("국장 집계 실패: %s" % str(e)[:80])
+    _usdw(0); f = FX[0] or 1450.0
+    L = _ledger("us_" + today, net)
+    L = _ledger("kr_" + today, cum_kr)
+    cum_us = sum(v for k, v in L.items() if k.startswith("us_"))
+    krs = sorted(k for k in L if k.startswith("kr_"))
+    krd = {}
+    for i, k in enumerate(krs):
+        krd[k[3:]] = (L[k] - L[krs[i - 1]]) if i else None
+    days = sorted({k[3:] for k in L if k[:3] in ("us_", "kr_")})[-7:]
+    lines.append("")
+    lines.append("💰 합산 (환율 %s원)" % format(int(f), ","))
+    kd = krd.get(today)
+    tot_today = net * f + (kd or 0)
+    lines.append("오늘 미장 %s + 국장 %s = %s" % (_won(net * f), _won(kd) if kd is not None else "집계시작", _won(tot_today)))
+    lines.append("누적 미장 %s + 국장 %s = %s" % (_won(cum_us * f), _won(cum_kr), _won(cum_us * f + cum_kr)))
+    if len(days) > 1:
+        lines.append("")
+        lines.append("📅 일자별 손익 (미장·국장·합산, 원)")
+        for d in reversed(days):
+            u = L.get("us_" + d); k = krd.get(d)
+            uw = (u or 0) * f
+            lines.append("%s  %s · %s · %s" % (d[5:], _won(uw) if u is not None else "-", _won(k) if k is not None else "-", _won(uw + (k or 0))))
+    lines.append("※ 비용(수수료·환전)은 추정치, 모의투자 기준")
+    tg("\n".join(lines)); print("\n".join(lines))
+
+
 if __name__ == "__main__":
     dry = "--dry" in sys.argv
-    if "--report-kr" in sys.argv: report(True)
+    if "--daily" in sys.argv: daily()
+    elif "--report-kr" in sys.argv: report(True)
     elif "--report" in sys.argv: report()
     elif "--flatten" in sys.argv: flatten(dry)
     else: run_orders(dry)
