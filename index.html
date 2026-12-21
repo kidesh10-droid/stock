@@ -1998,12 +1998,34 @@ function openMk(name){
   var old=document.getElementById('mkPanel');if(old&&old.parentNode)old.parentNode.removeChild(old);
   var p=document.createElement('div');p.id='mkPanel';
   p.setAttribute('style','position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:10px');
-  var url='https://s.tradingview.com/widgetembed/?symbol='+encodeURIComponent(r.tv)+'&interval=D&theme=dark&style=1&locale=kr&timezone=Asia%2FSeoul&hidesidetoolbar=1&withdateranges=1';
-  p.innerHTML='<div style="background:var(--surface);color:var(--ink);border-radius:10px;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:14px 16px"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><b style="font-size:18px">'+esc(r.name)+'</b> <span class="sub">'+esc(r.tv)+'</span><div id="mkPx" class="num" style="font-size:28px;font-weight:700;margin-top:4px"></div><div id="mkCh" class="num"></div></div><button type="button" id="mkClose" class="ghost">닫기</button></div><iframe src="'+url+'" style="width:100%;height:420px;border:0;margin-top:10px" title="차트"></iframe><p class="note">차트는 TradingView 제공이며 지연될 수 있습니다. 위 현재가는 이 장부의 시세 연동 값입니다.</p></div>';
+    p.innerHTML='<div style="background:var(--surface);color:var(--ink);border-radius:10px;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:14px 16px"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><b style="font-size:18px">'+esc(r.name)+'</b> <span class="sub">'+esc(r.tv)+'</span><div id="mkPx" class="num" style="font-size:28px;font-weight:700;margin-top:4px"></div><div id="mkCh" class="num"></div></div><button type="button" id="mkClose" class="ghost">닫기</button></div><div class="row" id="mkRg" style="gap:6px;margin:10px 0 6px;flex-wrap:wrap"><button type="button" data-rg="1d|5m" class="ghost">1일</button><button type="button" data-rg="1mo|1d" class="ghost">1개월</button><button type="button" data-rg="6mo|1d">6개월</button><button type="button" data-rg="1y|1d" class="ghost">1년</button><button type="button" data-rg="5y|1wk" class="ghost">5년</button></div><div id="mkChart" style="width:100%;min-height:260px"><p class="note">차트 불러오는 중…</p></div><p class="note">차트는 야후 파이낸스 종가 기준이며 지연될 수 있습니다. 위 현재가는 이 장부의 시세 연동 값입니다. <a href="https://www.tradingview.com/chart/?symbol='+encodeURIComponent(r.tv)+'" target="_blank" rel="noopener">TradingView에서 열기</a></p></div>';
   document.body.appendChild(p);
   var close=function(){if(p.parentNode)p.parentNode.removeChild(p);};
   document.getElementById('mkClose').onclick=close;p.onclick=function(e){if(e.target===p)close();};
-  p.setAttribute('data-key',r.key);p.setAttribute('data-krw',r.krw?'1':'');mkPanelUpd();}
+  p.setAttribute('data-key',r.key);p.setAttribute('data-krw',r.krw?'1':'');mkPanelUpd();
+  var rg=document.getElementById('mkRg');if(rg)rg.onclick=function(e){var b=e.target.closest&&e.target.closest('[data-rg]');if(!b)return;[].forEach.call(rg.children,function(x){x.className=x===b?'':'ghost';});var v=b.getAttribute('data-rg').split('|');mkChartLoad(r,v[0],v[1]);};
+  mkChartLoad(r,'6mo','1d');}
+
+async function mkHist(sym,range,interval){
+  var tries=liveUrls(sym,range,interval);
+  for(var i=0;i<tries.length;i++){try{var ac=new AbortController(),tm=setTimeout(function(){ac.abort();},6000);var r=await fetch(tries[i],{cache:'no-store',signal:ac.signal});clearTimeout(tm);if(!r.ok)continue;var j=await r.json();var res=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!res||!res.timestamp)continue;
+    var q=res.indicators.quote[0],ts=res.timestamp,out=[];
+    for(var k=0;k<ts.length;k++){if(q.close[k]>0)out.push({t:ts[k]*1000,c:q.close[k]});}
+    if(out.length>1)return out;}catch(e){}}
+  return null;}
+async function mkChartLoad(r,range,interval){
+  var box=document.getElementById('mkChart');if(!box)return;box.innerHTML='<p class="note">차트 불러오는 중…</p>';
+  var base={'KR200':'^KS200'}[r.key]||r.key,syms=/^\d{6}$/.test(base)?[base+'.KS',base+'.KQ']:[base],pts=null;
+  for(var i=0;i<syms.length&&!pts;i++)pts=await mkHist(syms[i],range,interval);
+  box=document.getElementById('mkChart');if(!box)return;
+  if(!pts){box.innerHTML='<p class="note">이 종목의 차트 데이터를 불러오지 못했습니다. 아래 TradingView 링크로 확인해 주세요.</p>';return;}
+  var W=720,H=260,pl=8,pr=58,pt=10,pb=22,c=pts.map(function(x){return x.c;}),mn=Math.min.apply(null,c),mx=Math.max.apply(null,c),rg=(mx-mn)||1;
+  var X=function(i){return pl+i/(pts.length-1)*(W-pl-pr);},Y=function(v){return pt+(1-(v-mn)/rg)*(H-pt-pb);};
+  var up=c[c.length-1]>=c[0],col=up?'var(--pos)':'var(--neg)',line=pts.map(function(x,i){return X(i).toFixed(1)+','+Y(x.c).toFixed(1);}).join(' ');
+  var f=function(v){return v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(2);};
+  var d0=new Date(pts[0].t),d1=new Date(pts[pts.length-1].t),fd=function(d){return range==='1d'?d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}):(d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate());};
+  var g='';for(var k=0;k<=3;k++){var v=mn+rg*k/3,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="currentColor" opacity=".12"/><text x="'+(W-pr+4)+'" y="'+(y+4)+'" font-size="11" fill="currentColor" opacity=".7">'+f(v)+'</text>';}
+  box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block"><polygon points="'+pl+','+(H-pb)+' '+line+' '+(W-pr)+','+(H-pb)+'" fill="'+col+'" opacity=".10"/>'+g+'<polyline fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round" points="'+line+'"/><text x="'+pl+'" y="'+(H-6)+'" font-size="11" fill="currentColor" opacity=".7">'+fd(d0)+'</text><text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="11" text-anchor="end" fill="currentColor" opacity=".7">'+fd(d1)+'</text></svg><div class="sub" style="margin-top:4px">기간 최고 '+f(mx)+' · 최저 '+f(mn)+' · 기간 수익률 '+(((c[c.length-1]/c[0]-1)*100).toFixed(2))+'%</div>';}
 function mkPanelUpd(){var p=document.getElementById('mkPanel');if(!p||!p.getAttribute)return;var d=MKT[p.getAttribute('data-key')],a=document.getElementById('mkPx'),b=document.getElementById('mkCh');if(!a||!b)return;
   if(!d){a.textContent='시세 연결 대기';b.textContent='';return;}
   var krw=p.getAttribute('data-krw'),ch=d.prev>0?d.p/d.prev-1:null;
