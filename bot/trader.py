@@ -1,6 +1,15 @@
 """모의투자 자동매매 (눌림목 반등 규칙, 실험용). 기본은 주문 없이 로그만(드라이런), --live 를 붙여야 모의 주문을 냅니다."""
 import sys, os, csv, json, time, datetime as dt
 import kis, guard, config as C
+try:
+    import notify
+except Exception:
+    notify = None
+
+def tg(t):
+    try:
+        if notify: notify.send(t)
+    except Exception: pass
 
 LIVE = "--live" in sys.argv
 STATE = "state_trader.json"
@@ -124,6 +133,7 @@ def do_buys(s):
                 no = kis.order(code, "buy", qty)
                 guard.record_order(code, "buy", qty, px)
                 guard.log("모의 매수 주문 %s %d주 (주문번호 %s)" % (code, qty, no))
+                tg("📈 [국장 모의] 매수 %s %d주 (약 %s원)\n규칙: 눌림목 반등" % (code, qty, format(int(px * qty), ",")))
             else:
                 guard.log("DRY 매수 %s %d주 @%d" % (code, qty, px))
             s["entries"][code] = t
@@ -150,6 +160,7 @@ def manage_exits(s):
             if LIVE:
                 no = kis.order(p["code"], "sell", p["qty"])
                 guard.log("모의 매도 주문 %s %d주 [%s] (주문번호 %s)" % (p["code"], p["qty"], reason, no))
+                tg("%s [국장 모의] 매도 %s %s %d주 [%s] 손익 %+.1f%%" % ("📉", p["code"], p["name"], p["qty"], reason, pnl * 100))
                 if pnl < 0:
                     guard.add_loss((p["avg"] - p["cur"]) * p["qty"])
                 s["entries"].pop(p["code"], None); save_state(s)
@@ -177,6 +188,7 @@ def main_loop():
                     s["pending"] = cand; s["signal_date"] = t; s["bought_date"] = ""
                     save_state(s)
                     guard.log("신호 %d개 (데이터 기준 %s): %s" % (len(cand), last, cand))
+                    tg("🔎 [국장 모의] 눌림목 반등 신호 %d개: %s\n내일 9:00~9:30에 매수 시도(최대 %d종목)" % (len(cand), ", ".join(cand) if cand else "없음", MAXPOS))
         except Exception as e:
             guard.log("루프 오류: %s" % str(e)[:120])
         time.sleep(60)
