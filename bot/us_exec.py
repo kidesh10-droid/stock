@@ -94,6 +94,7 @@ def run_orders(dry):
         try:
             no = us.order(o["sym"], o["side"], int(o["qty"]), float(o["limit"]), o.get("ex", "NAS"))
             s["n"] += 1; safety.record(o["side"], int(o["qty"]) * float(o["limit"]), True); log("주문 성공 #%s %s" % (no, msg))
+            if o["side"] == "buy": s.setdefault("entries", {}).setdefault(o["sym"], datetime.date.today().isoformat())
             rec(qid=q.get("id"), sym=o["sym"], ex=o.get("ex", "NAS"), side=o["side"], qty=int(o["qty"]), limit=float(o["limit"]), reason=o.get("reason", ""), odno=str(no), status="접수")
             tg("%s %s %s주 주문 접수 (지정가 $%s)\n이유: %s" % ("📈 매수" if o["side"] == "buy" else "📉 매도", o["sym"], o["qty"], o["limit"], o.get("reason", "-")))
         except Exception as e:
@@ -104,7 +105,20 @@ def run_orders(dry):
             if safety.stopped() and o["side"] == "buy": log("중단 스위치 작동, 남은 매수 주문 중지"); break
     if not dry: s["done"].append(q.get("id")); s["done"] = s["done"][-50:]; save(s)
 
+HOLD_DAYS = int(os.environ.get("US_HOLD_DAYS", "3"))   # 최대 보유 영업일
+STOP_PCT = float(os.environ.get("US_STOP_PCT", "5"))     # 손절 % (매일 05:40 한 번 확인)
+
+def _busdays(a, b):
+    n = 0; d = a
+    while d < b:
+        d += datetime.timedelta(days=1)
+        if d.weekday() < 5: n += 1
+    return n
+
 def flatten(dry):
+    """보유 종목 점검: 보유 3영업일이 지났거나 평단 대비 -5%면 매도. 아니면 계속 보유."""
+    import time
+    s = st(); ent = s.setdefault("entries", {}); today = datetime.date.today()
     d = us.balance()
     for h in d.get("output1") or []:
         q = int(float(h.get("ovrs_cblc_qty") or 0))
@@ -112,20 +126,30 @@ def flatten(dry):
         sym = h["ovrs_pdno"]; ex = {"NASD": "NAS", "NYSE": "NYS", "AMEX": "AMS"}.get(h.get("ovrs_excg_cd"), "NAS")
         try: p, _ = us.price(sym, ex)
         except Exception as e: log("시세 실패 %s %s" % (sym, e)); continue
+        try: avg = float(h.get("pchs_avg_pric") or 0)
+        except Exception: avg = 0
+        pct = (p / avg - 1) * 100 if avg > 0 else 0
+        e0 = ent.get(sym)
+        days = _busdays(datetime.date.fromisoformat(e0), today) if e0 else 99
+        reason = None
+        if pct <= -STOP_PCT: reason = "손절 %.1f%%" % pct
+        elif days >= HOLD_DAYS: reason = "보유 %d일 청산" % days if e0 else "이월분 정리"
+        if not reason:
+            log("보유 유지 %s %s주 %d일차 %+.1f%%" % (sym, q, days, pct)); continue
         lp = round(p * 0.98, 2)
-        if dry: log("[미리보기] 청산 %s %s주 %.2f" % (sym, q, lp)); continue
+        if dry: log("[미리보기] 청산 %s %s주 %.2f [%s]" % (sym, q, lp, reason)); continue
         try:
-            import time
             for _try in range(3):
                 try: no = us.order(sym, "sell", q, lp, ex); break
                 except Exception as ee:
                     if "EGW00201" in str(ee) and _try < 2: time.sleep(2); continue
                     raise
-            time.sleep(1.2); log("청산 주문 #%s %s %s주 %.2f" % (no, sym, q, lp))
-            rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason="당일 청산", odno=str(no), status="접수")
-            tg("🧹 당일 청산 매도 접수 %s %s주 (지정가 $%.2f)" % (sym, q, lp))
+            time.sleep(1.2); log("청산 주문 #%s %s %s주 %.2f [%s]" % (no, sym, q, lp, reason))
+            ent.pop(sym, None); save(s)
+            rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason=reason, odno=str(no), status="접수")
+            tg("🧹 매도 접수 %s %s주 (지정가 $%.2f)\n사유: %s" % (sym, q, lp, reason))
         except Exception as e:
-            log("청산 실패 %s %s" % (sym, e)); tg("⚠️ 청산 실패 %s: %s" % (sym, str(e)[:100])); rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason="당일 청산", odno="", status="실패", err=str(e)[:120])
+            log("청산 실패 %s %s" % (sym, e)); tg("⚠️ 청산 실패 %s: %s" % (sym, str(e)[:100])); rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason=reason, odno="", status="실패", err=str(e)[:120])
 
 LEDGER = os.path.join(HERE, "data", "pnl_ledger.json")
 

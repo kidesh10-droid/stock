@@ -90,8 +90,9 @@ def signals():
         last = max(last, ds[-1])
         ma = lambda n, j: sum(c[j - n + 1:j + 1]) / n
         if c[i] > ma(20, i) and c[i - 1] < ma(5, i - 1) and c[i] > ma(5, i):
-            cand.append(code)
-    return cand, last
+            cand.append((c[i] / c[i - 1] - 1, code))
+    cand.sort(reverse=True)  # 반등 폭이 큰 종목부터 (자리가 적어 집중 투자)
+    return [x[1] for x in cand], last
 
 def positions():
     out = []

@@ -1,10 +1,10 @@
 
 # --- 모의투자 자동매매 설정 (아래 값이 위의 같은 이름 값을 덮어씁니다) ---
-MAX_ORDER_KRW = 1000000       # 1회 매수 최대 금액 (모의 1,000만원 기준)
+MAX_ORDER_KRW = 1600000       # 1회 매수 최대 금액
 MAX_ORDERS_PER_DAY = 20
 DAILY_LOSS_LIMIT_KRW = 100000 # 하루 실현손실 10만원이면 신규 매수 중단
-ALLOC_KRW = 1000000           # 종목당 매수 금액
-MAX_POSITIONS = 5             # 동시에 보유할 최대 종목 수
+ALLOC_KRW = 1500000           # 종목당 매수 금액 (집중 투자)
+MAX_POSITIONS = 2             # 동시에 보유할 최대 종목 수
 STOP_PCT = 5                  # 손절 %
 TAKE_PCT = 3                  # 익절 %
-HOLD_DAYS = 5                 # 최대 보유 영업일
+HOLD_DAYS = 3                 # 최대 보유 영업일
