@@ -203,7 +203,7 @@ def kr_section():
     lines.append("총평가 %s원 / 누적손익 %s (초기 1,000만원 대비)" % (format(int(tot), ","), _won(cum)))
     return lines, cum
 
-def us_section(R):
+def us_section(R, T=None):
     try: F = us.fills(3)
     except Exception: F = {}
     rt = (float(os.environ.get("FEE_PCT") or 0.25) + float(os.environ.get("FX_PCT") or 0.10)) / 100  # 매수·매도 각각 수수료+환전비용(가정)
@@ -218,6 +218,19 @@ def us_section(R):
         if t["side"] == "buy": p["bq"] += q; p["bc"] += q * px
         else: p["sq"] += q; p["sc"] += q * px
     B = sum(p["bc"] for p in pos.values()); Sd = sum(p["sc"] for p in pos.values())
+    # 이월분: 어제 이전에 산 종목을 오늘 팔았다면, 이전 매수 기록으로 매수가를 채워 손익을 계산한다
+    carry = set()
+    if T:
+        Rid = set(id(x) for x in R)
+        for sym, p in pos.items():
+            deficit = p["sq"] - p["bq"]
+            if deficit <= 0: continue
+            hb = [t for t in T if id(t) not in Rid and t.get("sym") == sym and t.get("status") != "실패" and t.get("side") == "buy"]
+            hs = [t for t in T if id(t) not in Rid and t.get("sym") == sym and t.get("status") != "실패" and t.get("side") == "sell"]
+            openq = sum(int(t["qty"]) for t in hb) - sum(int(t["qty"]) for t in hs)
+            if openq <= 0 or not hb: continue
+            use = min(openq, deficit); avgc = sum(int(t["qty"]) * float(t["limit"]) for t in hb) / sum(int(t["qty"]) for t in hb)
+            p["bq"] += use; p["bc"] += use * avgc; carry.add(sym); est = True
     _usdw(0)
     lines = ["🇺🇸 미장 (모의, 달러)", "총 매수 %s / 총 매도 %s / 거래 합산 %s" % ("$%s" % format(B, ",.2f"), "$%s" % format(Sd, ",.2f"), "$%s" % format(B + Sd, ",.2f"))]
     wins = loss = gross = cost = mb = 0.0
@@ -228,15 +241,15 @@ def us_section(R):
         bavg = p["bc"] / p["bq"]; savg = p["sc"] / p["sq"]
         g = (savg - bavg) * m; c = (bavg * m + savg * m) * rt; pnl = g - c
         gross += g; cost += c; mb += bavg * m
-        tag = "익절 ✅" if pnl > 0 else ("손절 ❌" if pnl < 0 else "본전")
+        tag = "익절 ✅" if pnl > 0 else ("손실 ❌" if pnl < 0 else "본전")
         if pnl > 0: wins += pnl
         else: loss += pnl
-        lines.append("- %s %s %s %+.2f%% (%d주)" % (sym, tag, _usdw(pnl), pnl / (bavg * m) * 100, m))
+        lines.append("- %s %s %s %+.2f%% (%d주%s)" % (sym, tag, _usdw(pnl), pnl / (bavg * m) * 100, m, ", 이월분" if sym in carry else ""))
     net = wins + loss
     lines.append("손익(비용 전) %s" % _usdw(gross))
     lines.append("수수료·환전비용(추정) -$%.2f (%s)" % (cost, _won(-cost * FX[0])))
-    lines.append("익절 합계 %s\n손절 합계 %s\n순손익 %s %s\n(환율 1달러=%s원, 비용 가정 %.2f%%/건)" % (_usdw(wins), _usdw(loss), _usdw(net), ("수익률 %+.2f%%" % (net / mb * 100)) if mb else "", format(int(FX[0] or 0), ","), rt * 100))
-    if est: lines.append("※ 체결가 조회 실패 종목은 지정가 기준 추정치")
+    lines.append("익절 합계 %s\n손실 합계 %s\n순손익 %s %s\n(환율 1달러=%s원, 비용 가정 %.2f%%/건)" % (_usdw(wins), _usdw(loss), _usdw(net), ("수익률 %+.2f%%" % (net / mb * 100)) if mb else "", format(int(FX[0] or 0), ","), rt * 100))
+    if est: lines.append("※ 체결가 조회 실패·이월 종목은 지정가 기준 추정치")
     try:
         d = us.balance()
         hold = [h for h in (d.get("output1") or []) if int(float(h.get("ovrs_cblc_qty") or 0)) > 0]
@@ -255,7 +268,7 @@ def report(kr_only=False):
         R = [t for t in T if t.get("ts", "") >= from_ts]
         lines.append("미장 주문 %d건 (실패 %d)" % (len(R), sum(1 for t in R if t.get("status") == "실패")))
         try:
-            l, net = us_section(R); lines += l
+            l, net = us_section(R, T); lines += l
             try: L = json.load(open(LEDGER))
             except Exception: L = {}
             L2 = _ledger("us_" + today, net); cum_us = sum(v for k, v in L2.items() if k.startswith("us_"))
@@ -278,7 +291,7 @@ def daily():
     R = [t for t in T if t.get("ts", "") >= from_ts]
     if R:
         try:
-            l, net = us_section(R); lines += l
+            l, net = us_section(R, T); lines += l
         except Exception as e: lines.append("미장 집계 실패: %s" % str(e)[:80])
     else:
         lines.append("🇺🇸 미장: 오늘 매매 없음")
