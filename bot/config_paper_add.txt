@@ -5,6 +5,6 @@ MAX_ORDERS_PER_DAY = 20
 DAILY_LOSS_LIMIT_KRW = 100000 # 하루 실현손실 10만원이면 신규 매수 중단
 ALLOC_KRW = 1500000           # 종목당 매수 금액 (집중 투자)
 MAX_POSITIONS = 2             # 동시에 보유할 최대 종목 수
-STOP_PCT = 5                  # 손절 %
-TAKE_PCT = 3                  # 익절 %
-HOLD_DAYS = 3                 # 최대 보유 영업일
+STOP_PCT = 3                  # 손절 % (빠르게)
+# 고정 익절 없음: 차트가 꺾이면 분할 매도 (exitrules.py)
+HOLD_DAYS = 10                # 최대 보유 영업일(안전장치)

@@ -105,8 +105,7 @@ def run_orders(dry):
             if safety.stopped() and o["side"] == "buy": log("중단 스위치 작동, 남은 매수 주문 중지"); break
     if not dry: s["done"].append(q.get("id")); s["done"] = s["done"][-50:]; save(s)
 
-HOLD_DAYS = int(os.environ.get("US_HOLD_DAYS", "3"))   # 최대 보유 영업일
-STOP_PCT = float(os.environ.get("US_STOP_PCT", "5"))     # 손절 % (매일 05:40 한 번 확인)
+STOP_PCT = float(os.environ.get("US_STOP_PCT", "3"))     # 손절 % (빠르게)
 
 def _busdays(a, b):
     n = 0; d = a
@@ -116,9 +115,10 @@ def _busdays(a, b):
     return n
 
 def flatten(dry):
-    """보유 종목 점검: 보유 3영업일이 지났거나 평단 대비 -5%면 매도. 아니면 계속 보유."""
-    import time
-    s = st(); ent = s.setdefault("entries", {}); today = datetime.date.today()
+    """매일 05:40 보유 종목 점검 (exitrules.py): 손절 -3%, 차트가 꺾이면 분할 매도. 고정 익절 없음."""
+    import time, exitrules, us_scan
+    s = st(); ent = s.setdefault("entries", {}); half = s.setdefault("half", {}); today = datetime.date.today()
+    et = (datetime.datetime.now() - datetime.timedelta(hours=14)).strftime("%Y%m%d")  # 진행 중인 미국 당일 봉은 제외
     d = us.balance()
     for h in d.get("output1") or []:
         q = int(float(h.get("ovrs_cblc_qty") or 0))
@@ -128,28 +128,35 @@ def flatten(dry):
         except Exception as e: log("시세 실패 %s %s" % (sym, e)); continue
         try: avg = float(h.get("pchs_avg_pric") or 0)
         except Exception: avg = 0
+        e0 = ent.get(sym); days = _busdays(datetime.date.fromisoformat(e0), today) if e0 else 0
+        hist = []; peak = max(p, avg)
+        try:
+            time.sleep(1.1); rows = us_scan.daily(sym, ex) or []
+            rows = [r for r in rows if str(r.get("xymd") or "") < et][::-1]
+            hist = [float(r["clos"]) for r in rows]
+            e0c = e0.replace("-", "") if e0 else ""
+            peak = max([p, avg] + [float(r["clos"]) for r in rows if (not e0c or str(r["xymd"]) >= e0c)])
+        except Exception as e: log("일봉 실패 %s %s (손절만 적용)" % (sym, str(e)[:60]))
+        act, qty, reason = exitrules.decide(hist, p, avg, q, half.get(sym), days, peak, STOP_PCT, trend=bool(hist))
         pct = (p / avg - 1) * 100 if avg > 0 else 0
-        e0 = ent.get(sym)
-        days = _busdays(datetime.date.fromisoformat(e0), today) if e0 else 99
-        reason = None
-        if pct <= -STOP_PCT: reason = "손절 %.1f%%" % pct
-        elif days >= HOLD_DAYS: reason = "보유 %d일 청산" % days if e0 else "이월분 정리"
-        if not reason:
+        if not act:
             log("보유 유지 %s %s주 %d일차 %+.1f%%" % (sym, q, days, pct)); continue
         lp = round(p * 0.98, 2)
-        if dry: log("[미리보기] 청산 %s %s주 %.2f [%s]" % (sym, q, lp, reason)); continue
+        if dry: log("[미리보기] %s 매도 %s %s주 %.2f [%s]" % ("분할" if act == "half" else "전량", sym, qty, lp, reason)); continue
         try:
             for _try in range(3):
-                try: no = us.order(sym, "sell", q, lp, ex); break
+                try: no = us.order(sym, "sell", qty, lp, ex); break
                 except Exception as ee:
                     if "EGW00201" in str(ee) and _try < 2: time.sleep(2); continue
                     raise
-            time.sleep(1.2); log("청산 주문 #%s %s %s주 %.2f [%s]" % (no, sym, q, lp, reason))
-            ent.pop(sym, None); save(s)
-            rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason=reason, odno=str(no), status="접수")
-            tg("🧹 매도 접수 %s %s주 (지정가 $%.2f)\n사유: %s" % (sym, q, lp, reason))
+            time.sleep(1.2); log("매도 주문 #%s %s %s주 %.2f [%s]" % (no, sym, qty, lp, reason))
+            if act == "half": half[sym] = today.isoformat()
+            else: ent.pop(sym, None); half.pop(sym, None)
+            save(s)
+            rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=qty, limit=lp, reason=reason, odno=str(no), status="접수")
+            tg("🧹 %s 접수 %s %s주 (지정가 $%.2f)\n사유: %s" % ("분할 매도" if act == "half" else "매도", sym, qty, lp, reason))
         except Exception as e:
-            log("청산 실패 %s %s" % (sym, e)); tg("⚠️ 청산 실패 %s: %s" % (sym, str(e)[:100])); rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=q, limit=lp, reason=reason, odno="", status="실패", err=str(e)[:120])
+            log("매도 실패 %s %s" % (sym, e)); tg("⚠️ 매도 실패 %s: %s" % (sym, str(e)[:100])); rec(qid="flatten", sym=sym, ex=ex, side="sell", qty=qty, limit=lp, reason=reason, odno="", status="실패", err=str(e)[:120])
 
 LEDGER = os.path.join(HERE, "data", "pnl_ledger.json")
 

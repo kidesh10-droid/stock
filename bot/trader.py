@@ -145,30 +145,42 @@ def do_buys(s):
     save_state(s)
 
 def manage_exits(s):
-    today = guard.now().date()
-    hm = (guard.now().hour, guard.now().minute)
+    """손절은 장중 계속, 차트(이동평균·고점) 판단은 15:10 이후 현재가를 종가로 보고 한 번 (exitrules.py 참고)"""
+    import exitrules
+    now = guard.now(); today = now.date(); tds = now.strftime("%Y%m%d"); hm = (now.hour, now.minute)
+    sold = s.setdefault("sold", {}); half = s.setdefault("half", {})
     for p in positions():
-        pnl = p["cur"] / p["avg"] - 1
-        ed = s["entries"].get(p["code"])
-        held_days = busdays(dt.datetime.strptime(ed, "%Y%m%d").date(), today) if ed else 0
-        reason = None
-        if pnl <= -STOP: reason = "손절 %.1f%%" % (pnl * 100)
-        elif pnl >= TAKE: reason = "익절 %.1f%%" % (pnl * 100)
-        elif held_days >= HOLD and hm >= (15, 10): reason = "보유 %d일 청산" % held_days
-        if not reason:
+        code = p["code"]
+        if sold.get(code) == tds:
             continue
+        ed = s["entries"].get(code)
+        days = busdays(dt.datetime.strptime(ed, "%Y%m%d").date(), today) if ed else 0
+        trend = hm >= (15, 10); hist = []; peak = max(p["cur"], p["avg"])
+        if trend:
+            try: rows = topup(code)
+            except Exception: rows = read_csv(code)
+            ds = [d for d in sorted(rows) if d < tds]
+            hist = [float(rows[d][3]) for d in ds]
+            peak = max([p["cur"], p["avg"]] + [float(rows[d][3]) for d in ds if (not ed or d >= ed)])
+        act, qty, reason = exitrules.decide(hist, p["cur"], p["avg"], p["qty"], half.get(code), days, peak, STOP * 100, trend)
+        if not act:
+            continue
+        pnl = p["cur"] / p["avg"] - 1
         try:
             if LIVE:
-                no = kis.order(p["code"], "sell", p["qty"])
-                guard.log("모의 매도 주문 %s %d주 [%s] (주문번호 %s)" % (p["code"], p["qty"], reason, no))
-                tg("%s [국장 모의] 매도 %s %s %d주 [%s] 손익 %+.1f%%" % ("📉", p["code"], p["name"], p["qty"], reason, pnl * 100))
+                no = kis.order(code, "sell", qty)
+                guard.log("모의 매도 주문 %s %d주 [%s] (주문번호 %s)" % (code, qty, reason, no))
                 if pnl < 0:
-                    guard.add_loss((p["avg"] - p["cur"]) * p["qty"])
-                s["entries"].pop(p["code"], None); save_state(s)
+                    guard.add_loss((p["avg"] - p["cur"]) * qty)
+                sold[code] = tds
+                if act == "half": half[code] = tds
+                else: s["entries"].pop(code, None); half.pop(code, None)
+                save_state(s)
+                tg("📉 [국장 모의] %s %s %s %d주 (%s)\n사유: %s" % ("분할 매도" if act == "half" else "매도", code, p["name"], qty, "절반" if act == "half" else "전량", reason))
             else:
-                guard.log("DRY 매도 %s %d주 [%s]" % (p["code"], p["qty"], reason))
+                guard.log("DRY 매도 %s %d주 [%s]" % (code, qty, reason))
         except Exception as e:
-            guard.log("매도 오류 %s: %s" % (p["code"], str(e)[:100]))
+            guard.log("매도 오류 %s: %s" % (code, str(e)[:100]))
 
 def main_loop():
     guard.log("자동매매 시작 (%s)" % ("모의 주문 실행" if LIVE else "드라이런"))
