@@ -55,7 +55,29 @@ def check(rows, rules, sym=""):
     if "pullback" in rules and c0 > m20 and c1 < m5p and c0 > m5: hit.append("pullback")
     if "trend" in rules and c0 > m5 > m10 > m20 and c0 >= 0.97 * max(hi[:20]): hit.append("trend")
     if not hit: return None
-    return {"hit": hit, "close": c0, "chg": (c0 / c1 - 1) * 100, "m5": m5, "m10": m10, "m20": m20, "hi20": max(hi[:20]), "lo5": min(float(r["low"]) for r in rows[:5] if r.get("low"))}
+    dd = (min(cl[:3]) / max(hi[:20]) - 1) * 100
+    return {"hit": hit, "dd": dd, "close": c0, "chg": (c0 / c1 - 1) * 100, "m5": m5, "m10": m10, "m20": m20, "hi20": max(hi[:20]), "lo5": min(float(r["low"]) for r in rows[:5] if r.get("low"))}
+
+THEME = {"NVDA": "AI 반도체(GPU)", "TSLA": "전기차·자율주행", "AMD": "반도체(CPU·GPU)", "PLTR": "데이터·AI 소프트웨어", "SOFI": "핀테크(온라인 은행)",
+ "RIVN": "전기차(트럭·SUV)", "LCID": "전기차(고급)", "COIN": "가상자산 거래소", "MARA": "비트코인 채굴", "RIOT": "비트코인 채굴", "HOOD": "온라인 증권·가상자산 중개",
+ "SMCI": "AI 서버", "AFRM": "후불결제 핀테크", "UPST": "AI 대출심사 핀테크", "SOUN": "음성 AI", "IONQ": "양자컴퓨터", "RKLB": "소형 로켓·우주", "ACHR": "전기 수직이착륙기(UAM)",
+ "JOBY": "전기 수직이착륙기(UAM)", "HIMS": "원격의료·건강 구독", "DKNG": "온라인 스포츠 베팅", "PLUG": "수소 연료전지", "NIO": "중국 전기차", "XPEV": "중국 전기차",
+ "SNAP": "SNS(스냅챗)", "PINS": "SNS·이미지 광고", "ROKU": "스트리밍 플랫폼", "U": "게임 엔진(유니티)", "RBLX": "게임 플랫폼(로블록스)", "OPEN": "온라인 부동산 매매",
+ "BBAI": "AI·정부 분석 소프트웨어", "QUBT": "양자컴퓨팅(광자)", "RGTI": "양자컴퓨터", "NU": "브라질 디지털 은행", "F": "자동차(포드)", "AAL": "항공", "CCL": "크루즈 여행",
+ "UAL": "항공", "BAC": "대형 은행", "INTC": "반도체(인텔)", "GME": "게임 소매(밈주식)", "MSTR": "비트코인 보유 소프트웨어 기업", "AAPL": "스마트폰·빅테크", "MSFT": "클라우드·AI 빅테크",
+ "META": "SNS·AI 빅테크", "AMZN": "이커머스·클라우드", "GOOGL": "검색·AI 빅테크", "NFLX": "스트리밍", "AVGO": "AI·통신 반도체", "MU": "메모리 반도체", "ARM": "반도체 설계(IP)",
+ "TQQQ": "나스닥100 3배 레버리지 ETF", "SOXL": "반도체지수 3배 레버리지 ETF", "TSLL": "테슬라 2배 레버리지 ETF", "SQQQ": "나스닥100 3배 인버스 ETF", "SOXS": "반도체지수 3배 인버스 ETF"}
+
+def why(f):
+    """분야, 신호 이유, 현재 추세를 한두 줄로 요약"""
+    h = f["hit"][0]
+    if h == "reversal": sig = "하락 후 방향 전환 — 20일 고점 대비 %.0f%%까지 빠진 뒤 5일선 $%.2f를 회복하고 전일 고가를 넘음" % (f["dd"], f["m5"])
+    elif h == "pullback": sig = "눌림목 반등 — 20일선 위 흐름에서 잠시 5일선 아래로 밀렸다가 5일선 $%.2f를 되찾음" % f["m5"]
+    else: sig = "추세 지속 — 5일선>10일선>20일선 정배열로 20일 고점 근처에서 상승 유지"
+    if f["close"] >= f["m20"]: tr = "20일선 위(중기 상승 흐름 유지)"
+    else: tr = "아직 20일선 $%.2f 아래(%.1f%% 더 올라야 추세 전환, 지금은 단기 반등 단계)" % (f["m20"], (f["m20"] / f["close"] - 1) * 100)
+    w = " 오늘 %+.1f%% 급등해 되돌림 가능성도 있음." % f["chg"] if f["chg"] >= 6 else ""
+    return "분야: %s\n  신호: %s\n  추세: %s.%s" % (THEME.get(f["sym"], "-"), sig, tr, w)
 
 def build(found, rules, stop, partial, dip, tp1, tp2):
     L = ["🔎 [미장] 내일 밤 예약주문 후보 %d개 (규칙 해당 종목)" % len(found),
@@ -71,6 +93,7 @@ def build(found, rules, stop, partial, dip, tp1, tp2):
         L.append("• %s  종가 $%.2f (%+.1f%%) · %s" % (f["sym"], f["close"], f["chg"], {"pullback": "눌림목 반등", "reversal": "하락 후 방향 전환", "trend": "추세 지속"}[f["hit"][0]]))
         L.append("  매수 허용 구간 $%.2f ~ $%.2f  (분할 예: $%.2f / $%.2f / $%.2f) — 구간 안에서 체결되면 매수, 구간 위에 머물면 안 삼" % (lo, hi, lo, mid, hi))
         L.append("  손절가 $%.2f (구간 하단 -%g%%) · 1차 익절 $%.2f (구간 중간가 +%g%%, 절반) · 2차 익절 $%.2f (+%g%%, 나머지)" % (lo * (1 - stop / 100.0), stop, mid * (1 + tp1 / 100.0), tp1, mid * (1 + tp2 / 100.0), tp2))
+        L.append("  " + why(f))
         if f.get("now"):
             n = f["now"]
             L.append("  지금 바로 사면(현재가 $%.2f, %+.1f%% vs 종가): 손절 $%.2f · 1차 익절 $%.2f · 2차 익절 $%.2f" % (n, (n / f["close"] - 1) * 100, n * (1 - stop / 100.0), n * (1 + tp1 / 100.0), n * (1 + tp2 / 100.0)))
