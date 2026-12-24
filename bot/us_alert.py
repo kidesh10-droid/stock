@@ -63,11 +63,14 @@ def build(found, rules, stop, partial, dip, tp1, tp2):
          "※ 규칙·공식으로 계산한 기준가이며 종목 추천이 아닙니다. 주문은 직접 하시고, 판단과 책임도 본인에게 있습니다."]
     if partial: L.append("※ 장중 데이터라 마감 전 값입니다.")
     for f in found:
-        buy = f["close"] * (1 - dip / 100.0)
+        hi = f["close"] * (1 - dip / 100.0)
+        lo = f["m5"] if f["m5"] < hi * 0.995 else hi * 0.98   # 구간 하단: 5일선(지지선), 너무 가까우면 상단 -2%
+        lo = max(lo, f["close"] * 0.95)                        # 종가 -5%보다 깊게는 잡지 않음
+        mid = (lo + hi) / 2.0
         L.append("")
         L.append("• %s  종가 $%.2f (%+.1f%%) · %s" % (f["sym"], f["close"], f["chg"], {"pullback": "눌림목 반등", "reversal": "하락 후 방향 전환", "trend": "추세 지속"}[f["hit"][0]]))
-        L.append("  예약 매수가 $%.2f (종가 -%g%%, 이 가격 이하로 내려와야 체결, 안 오면 안 삼)" % (buy, dip))
-        L.append("  손절가 $%.2f (-%g%%) · 1차 익절 $%.2f (+%g%%, 절반) · 2차 익절 $%.2f (+%g%%, 나머지)" % (buy * (1 - stop / 100.0), stop, buy * (1 + tp1 / 100.0), tp1, buy * (1 + tp2 / 100.0), tp2))
+        L.append("  매수 허용 구간 $%.2f ~ $%.2f  (분할 예: $%.2f / $%.2f / $%.2f) — 구간 안에서 체결되면 매수, 구간 위에 머물면 안 삼" % (lo, hi, lo, mid, hi))
+        L.append("  손절가 $%.2f (구간 하단 -%g%%) · 1차 익절 $%.2f (구간 중간가 +%g%%, 절반) · 2차 익절 $%.2f (+%g%%, 나머지)" % (lo * (1 - stop / 100.0), stop, mid * (1 + tp1 / 100.0), tp1, mid * (1 + tp2 / 100.0), tp2))
         if f.get("now"):
             n = f["now"]
             L.append("  지금 바로 사면(현재가 $%.2f, %+.1f%% vs 종가): 손절 $%.2f · 1차 익절 $%.2f · 2차 익절 $%.2f" % (n, (n / f["close"] - 1) * 100, n * (1 - stop / 100.0), n * (1 + tp1 / 100.0), n * (1 + tp2 / 100.0)))
