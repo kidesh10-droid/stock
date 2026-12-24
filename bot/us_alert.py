@@ -13,6 +13,10 @@
 import os, sys, json, datetime
 import us_scan
 try:
+    import us
+except Exception:
+    us = None
+try:
     import notify
 except Exception:
     notify = None
@@ -64,8 +68,12 @@ def build(found, rules, stop, partial, dip, tp1, tp2):
         L.append("• %s  종가 $%.2f (%+.1f%%) · %s" % (f["sym"], f["close"], f["chg"], {"pullback": "눌림목 반등", "reversal": "하락 후 방향 전환", "trend": "추세 지속"}[f["hit"][0]]))
         L.append("  예약 매수가 $%.2f (종가 -%g%%, 이 가격 이하로 내려와야 체결, 안 오면 안 삼)" % (buy, dip))
         L.append("  손절가 $%.2f (-%g%%) · 1차 익절 $%.2f (+%g%%, 절반) · 2차 익절 $%.2f (+%g%%, 나머지)" % (buy * (1 - stop / 100.0), stop, buy * (1 + tp1 / 100.0), tp1, buy * (1 + tp2 / 100.0), tp2))
+        if f.get("now"):
+            n = f["now"]
+            L.append("  지금 바로 사면(현재가 $%.2f, %+.1f%% vs 종가): 손절 $%.2f · 1차 익절 $%.2f · 2차 익절 $%.2f" % (n, (n / f["close"] - 1) * 100, n * (1 - stop / 100.0), n * (1 + tp1 / 100.0), n * (1 + tp2 / 100.0)))
         L.append("  참고선: 5일선 $%.2f · 10일선 $%.2f · 20일선 $%.2f · 20일 고점 $%.2f · 최근 5일 저점 $%.2f" % (f["m5"], f["m10"], f["m20"], f["hi20"], f["lo5"]))
     L.append("")
+    L.append("※ '지금 바로 사면' 가격은 조회 시점 시세(프리마켓은 지연되거나 거래가 적을 수 있음)입니다. 장 시작 전에는 호가 차이가 클 수 있어 지정가로 주문하세요.")
     L.append("※ 매수가 체결되면 손절·익절 주문을 바로 걸어야 합니다. 예약 매수만 걸고 자면 체결 후 손절선이 없는 상태가 됩니다. 증권사 앱의 예약·조건 주문 방식은 증권사마다 달라 직접 확인하세요.")
     L.append("※ 수수료·환전비용이 편도 약 0.35%라 익절폭이 작으면 남는 게 적습니다. 기준 퍼센트는 설정(.env)으로 바꿀 수 있습니다.")
     return "\n".join(L)
@@ -83,8 +91,15 @@ def main():
         if not rows: continue
         r = check(rows, rules, s)
         if r and r["close"] >= minp:
-            r["sym"] = s; found.append(r)
+            r["sym"] = s; r["ex"] = ex; found.append(r)
     found.sort(key=lambda x: -x["chg"]); found = found[:cap]
+    for f in found:   # 지금 사면 기준(현재가). 조회 실패 시 생략
+        f["now"] = None
+        if us is not None:
+            try:
+                f["now"] = float(us.price(f["sym"], f["ex"])[0]); time.sleep(0.6)
+            except Exception:
+                pass
     h = datetime.datetime.now().hour; partial = h >= 23 or h < 6
     msg = build(found, rules, stop, partial, dip, tp1, tp2) if found else "🔎 [미장] 규칙 해당 종목 없음\n규칙: " + " / ".join(RULE_NAMES[r] for r in rules)
     print(msg)
