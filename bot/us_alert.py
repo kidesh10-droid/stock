@@ -5,6 +5,8 @@
   ALERT_STOP_PCT=3             손절선 = 매수가 -N%   기본 3
   ALERT_MAX=5                  한 번에 보낼 최대 종목 수  기본 5
   ALERT_MIN_PRICE=1            이 가격 미만 종목은 제외  기본 1
+  ALERT_BUY_DIP=1              예약 매수가 = 종가 -N%   기본 1
+  ALERT_TP1=5  ALERT_TP2=10    1차(절반)·2차(나머지) 익절가 = 매수가 +N%   기본 5, 10
 실행: python us_alert.py [--dry]   (cron 예: 평일 장 마감 후 06:15)"""
 import os, sys, json, datetime
 import us_scan
@@ -43,24 +45,27 @@ def check(rows, rules):
     if not hit: return None
     return {"hit": hit, "close": c0, "chg": (c0 / c1 - 1) * 100, "m5": m5, "m10": m10, "m20": m20, "hi20": max(hi[:20])}
 
-def build(found, rules, stop, partial):
-    L = ["🔎 [미장] 규칙 해당 종목 %d개" % len(found),
+def build(found, rules, stop, partial, dip, tp1, tp2):
+    L = ["🔎 [미장] 내일 밤 예약주문 후보 %d개 (규칙 해당 종목)" % len(found),
          "규칙: " + " / ".join(RULE_NAMES[r] for r in rules),
-         "※ 이 알림은 규칙 계산 결과이며 종목 추천이 아닙니다. 주문은 직접 하시고, 판단과 책임도 본인에게 있습니다."]
+         "※ 규칙·공식으로 계산한 기준가이며 종목 추천이 아닙니다. 주문은 직접 하시고, 판단과 책임도 본인에게 있습니다."]
     if partial: L.append("※ 장중 데이터라 마감 전 값입니다.")
     for f in found:
+        buy = f["close"] * (1 - dip / 100.0)
         L.append("")
         L.append("• %s  종가 $%.2f (%+.1f%%) · %s" % (f["sym"], f["close"], f["chg"], "눌림목 반등" if "pullback" in f["hit"] else "추세 지속"))
-        L.append("  5일선 $%.2f · 10일선 $%.2f · 20일선 $%.2f · 20일 고점 $%.2f" % (f["m5"], f["m10"], f["m20"], f["hi20"]))
-        L.append("  손절선: 매수가 -%g%% (종가 $%.2f에 샀다면 $%.2f)" % (stop, f["close"], f["close"] * (1 - stop / 100)))
+        L.append("  예약 매수가 $%.2f (종가 -%g%%, 이 가격 이하로 내려와야 체결, 안 오면 안 삼)" % (buy, dip))
+        L.append("  손절가 $%.2f (-%g%%) · 1차 익절 $%.2f (+%g%%, 절반) · 2차 익절 $%.2f (+%g%%, 나머지)" % (buy * (1 - stop / 100.0), stop, buy * (1 + tp1 / 100.0), tp1, buy * (1 + tp2 / 100.0), tp2))
+        L.append("  참고선: 5일선 $%.2f · 10일선 $%.2f · 20일선 $%.2f · 20일 고점 $%.2f" % (f["m5"], f["m10"], f["m20"], f["hi20"]))
     L.append("")
-    L.append("매도 점검 기준(모의와 동일): 5일선 이탈 시 절반 정리, 10일선 이탈 또는 고점 대비 -4%%면 전량, 손절선은 매수가 -%g%%." % stop)
+    L.append("※ 매수가 체결되면 손절·익절 주문을 바로 걸어야 합니다. 예약 매수만 걸고 자면 체결 후 손절선이 없는 상태가 됩니다. 증권사 앱의 예약·조건 주문 방식은 증권사마다 달라 직접 확인하세요.")
+    L.append("※ 수수료·환전비용이 편도 약 0.35%라 익절폭이 작으면 남는 게 적습니다. 기준 퍼센트는 설정(.env)으로 바꿀 수 있습니다.")
     return "\n".join(L)
 
 def main():
     dry = "--dry" in sys.argv
     rules = [r.strip() for r in str(env("ALERT_RULES", "pullback")).split(",") if r.strip() in RULE_NAMES] or ["pullback"]
-    stop = float(env("ALERT_STOP_PCT", 3)); cap = int(env("ALERT_MAX", 5)); minp = float(env("ALERT_MIN_PRICE", 1))
+    stop = float(env("ALERT_STOP_PCT", 3)); dip = float(env("ALERT_BUY_DIP", 1)); tp1 = float(env("ALERT_TP1", 5)); tp2 = float(env("ALERT_TP2", 10)); cap = int(env("ALERT_MAX", 5)); minp = float(env("ALERT_MIN_PRICE", 1))
     cache = us_scan.load_cache(); found = []
     import time
     for s in us_scan.UNI:
@@ -71,7 +76,7 @@ def main():
             r["sym"] = s; found.append(r)
     found.sort(key=lambda x: -x["chg"]); found = found[:cap]
     h = datetime.datetime.now().hour; partial = h >= 23 or h < 6
-    msg = build(found, rules, stop, partial) if found else "🔎 [미장] 규칙 해당 종목 없음\n규칙: " + " / ".join(RULE_NAMES[r] for r in rules)
+    msg = build(found, rules, stop, partial, dip, tp1, tp2) if found else "🔎 [미장] 규칙 해당 종목 없음\n규칙: " + " / ".join(RULE_NAMES[r] for r in rules)
     print(msg)
     if not dry and notify: notify.send(msg)
 
