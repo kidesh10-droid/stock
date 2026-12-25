@@ -2170,5 +2170,7 @@ function bindMan(){
 function route(){var h=location.hash.replace('#','');if(PAGE==='orders'){tab='oh';if(S)render();return;}if(PAGE==='video'){tab='vid';if(S)render();return;}if(h==='oh'){location.replace('orders.html');return;}tab=TABS.some(function(x){return x[0]===h;})?h:'dash';if(S)render();}
 window.addEventListener('hashchange',route);
 S=seed();route();render();load();
+;try{if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&location.hostname!=='')navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
+
 setTimeout(function(){liveRefresh();liveLoop();newsLoop();},1800);
 })();

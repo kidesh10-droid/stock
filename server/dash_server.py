@@ -275,9 +275,26 @@ def logout():
     return r
 
 
+PWA_FILES = {"/manifest.webmanifest": "application/manifest+json", "/sw.js": "application/javascript", "/icon-192.png": "image/png", "/icon-512.png": "image/png"}
+
+
+@app.route("/manifest.webmanifest")
+@app.route("/sw.js")
+@app.route("/icon-192.png")
+@app.route("/icon-512.png")
+def pwa_file():
+    p = os.path.join(DASH_DIR, request.path.lstrip("/"))
+    if not os.path.isfile(p):
+        return Response("not found", 404)
+    hdr = {"content-type": PWA_FILES[request.path], "cache-control": "no-cache"}
+    if request.path == "/sw.js":
+        hdr["Service-Worker-Allowed"] = "/"
+    return Response(open(p, "rb").read(), 200, hdr)
+
+
 @app.before_request
 def auth():
-    if request.path in ("/health", "/login"):
+    if request.path in ("/health", "/login") or request.path in PWA_FILES:
         return None
     ip = client_ip()
     if blocked(ip):

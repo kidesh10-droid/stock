@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>주식 투자 장부</title>
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<meta name="theme-color" content="#1c2740">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="투자 장부">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -1503,36 +1509,19 @@ var LT={rows:null,busy:false,err:'',src:'',t:0,tried:0,out:[],msg:'',cfgLoaded:f
 var LT_MODES={all:'전체 회차 출현 빈도',rec:'최근 N회 출현 빈도',gap:'오래 안 나온 번호 가중',mix:'전체 + 최근 혼합'};
 function ltInit(){if(!S)return;if(!S.lotto)S.lotto={saved:[],cfg:null};if(!Array.isArray(S.lotto.saved))S.lotto.saved=[];
   if(!LT.cfgLoaded){LT.cfgLoaded=true;if(S.lotto.cfg)Object.assign(LT.cfg,S.lotto.cfg);}}
-function ltRow(x){if(!x||!x.numbers||x.numbers.length!==6||!(x.draw_no>0))return null;var ns=x.numbers.map(Number).sort(function(p,q){return p-q;});
-  if(ns.some(function(n,i){return !(n>=1&&n<=45)||(i&&n===ns[i-1]);}))return null;
-  var d=x.divisions&&x.divisions[0]||{};
-  return [+x.draw_no].concat(ns,[+x.bonus_no||0,String(x.date||'').slice(0,10),+d.prize||0,+d.winners||0]);}
-/* 가장 최근에 추첨이 끝났을 회차(토 20:35 추첨, 21:00부터 반영 가능). 한국시간 기준 */
-function ltExpected(){var k=new Date(Date.now()+9*3600e3),dow=k.getUTCDay(),hm=k.getUTCHours()*60+k.getUTCMinutes(),back=(dow+1)%7;
-  if(dow===6&&hm<21*60)back=7;var b=Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate())-back*86400e3;
-  return Math.round((b-Date.UTC(2002,11,7))/(7*86400e3))+1;}
-function ltNextDraw(){var e=ltExpected()+1,d=new Date(Date.UTC(2002,11,7)+(e-1)*7*86400e3);return {no:e,date:d.getUTCFullYear()+'.'+(d.getUTCMonth()+1)+'.'+d.getUTCDate()};}
-function ltSave(){try{localStorage.setItem('lotto_v1',JSON.stringify({t:LT.t,rows:LT.rows}));}catch(e){}}
 function ltLoad(force){if(LT.busy)return;
   if(!LT.rows){try{var c=JSON.parse(localStorage.getItem('lotto_v1')||'null');if(c&&c.rows&&c.rows.length>100){LT.rows=c.rows;LT.t=c.t||0;LT.src='저장해 둔 데이터';}}catch(e){}}
-  var lastNo=LT.rows?LT.rows[LT.rows.length-1][0]:0,behind=lastNo<ltExpected();
-  if(!force&&LT.rows&&!behind&&Date.now()-LT.t<6*3600e3)return;
-  if(!force&&Date.now()-LT.tried<(behind?120000:60000))return;
+  if(!force&&LT.rows&&Date.now()-LT.t<6*3600e3)return;
+  if(!force&&Date.now()-LT.tried<60000)return;
   LT.tried=Date.now();LT.busy=true;LT.err='';
   var done=function(){LT.busy=false;if(tab==='lotto'){var a=document.activeElement,typ=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(!typ)render();}};
-  var base='https://smok95.github.io/lotto/results/';
-  var full=function(){return fetch(base+'all.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(a){
-      var rows=[];(a||[]).forEach(function(x){var r=ltRow(x);if(r)rows.push(r);});
+  try{fetch('https://smok95.github.io/lotto/results/all.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(a){
+      var rows=[];(a||[]).forEach(function(x){if(!x||!x.numbers||x.numbers.length!==6||!(x.draw_no>0))return;var ns=x.numbers.map(Number).sort(function(p,q){return p-q;});
+        if(ns.some(function(n,i){return !(n>=1&&n<=45)||(i&&n===ns[i-1]);}))return;rows.push([+x.draw_no].concat(ns,[+x.bonus_no||0,String(x.date||'').slice(0,10)]));});
       rows.sort(function(p,q){return p[0]-q[0];});if(rows.length<100)throw new Error('데이터 형식이 예상과 다릅니다');
-      LT.rows=rows;LT.t=Date.now();LT.src='동행복권 추첨결과 (smok95 미러)';ltSave();});};
-  try{
-    var p=(LT.rows&&!force)?fetch(base+'latest.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(x){
-        var r=ltRow(x);if(!r)throw new Error('형식');
-        if(r[0]>lastNo){if(r[0]===lastNo+1){LT.rows.push(r);LT.t=Date.now();LT.src='동행복권 추첨결과 (smok95 미러)';ltSave();}else return full();}
-        else LT.t=Date.now();}).catch(function(){return full();}):full();
-    p.catch(function(e){LT.err='데이터를 불러오지 못했습니다: '+(e&&e.message||e)+(LT.rows?' (저장해 둔 데이터를 사용 중)':'');}).then(done);}
+      LT.rows=rows;LT.t=Date.now();LT.src='동행복권 추첨결과 (smok95 미러)';try{localStorage.setItem('lotto_v1',JSON.stringify({t:LT.t,rows:rows}));}catch(e){}
+    }).catch(function(e){LT.err='데이터를 불러오지 못했습니다: '+(e&&e.message||e)+(LT.rows?' (저장해 둔 데이터를 사용 중)':'');}).then(done);}
   catch(e){LT.err='데이터를 불러오지 못했습니다: '+e.message;done();}}
-if(typeof setInterval!=='undefined'&&!window.__ltTimer){window.__ltTimer=setInterval(function(){if(typeof tab!=='undefined'&&tab==='lotto'&&S)ltLoad(false);},300000);}
 function ltStat(rows,n){var r=n>0?rows.slice(-n):rows,f=[],g=[],i,k;for(i=0;i<=45;i++){f[i]=0;g[i]=null;}
   r.forEach(function(x){for(var j=1;j<=6;j++)f[x[j]]++;});
   for(i=rows.length-1;i>=0;i--)for(k=1;k<=6;k++){var v=rows[i][k];if(g[v]==null)g[v]=rows.length-1-i;}
@@ -1562,47 +1551,10 @@ function ltGen(){ltInit();var c=LT.cfg;LT.msg='';
     if(!best)break;if(!ok)relaxed++;seen[best.join(',')]=1;out.push({nums:best,ok:ok});}
   LT.out=out;S.lotto.cfg=Object.assign({},c);save();
   if(relaxed)LT.msg='필터 조건을 만족하는 조합을 못 찾은 게임이 '+relaxed+'개 있습니다(표시됨). 합계·홀짝·고정수 조건을 완화해 보세요.';}
-
-function ltAnalysis(rows,win){
-  var N=rows.length,R=rows.slice(-Math.max(10,win||100)),i,j,k,out='';
-  var bar=function(v,mx,col){return '<div style="height:8px;background:'+(col||'#3b82f6')+';opacity:.7;width:'+Math.round(v/(mx||1)*100)+'px;display:inline-block"></div>';};
-  var pct=function(a,b){return b?(a/b*100).toFixed(1)+'%':'—';};
-  /* 구간 */
-  var zones=[[1,10],[11,20],[21,30],[31,40],[41,45]],zc=zones.map(function(){return [0,0];});
-  rows.forEach(function(r,ri){for(j=1;j<=6;j++)zones.forEach(function(z,zi){if(r[j]>=z[0]&&r[j]<=z[1]){zc[zi][0]++;if(ri>=N-R.length)zc[zi][1]++;}});});
-  out+='<h3 style="margin:10px 0 4px">구간별 출현</h3><table><thead><tr><th>구간</th><th>전체</th><th>최근 '+R.length+'회</th><th>균등일 때</th></tr></thead><tbody>'+zones.map(function(z,zi){var w=z[1]-z[0]+1;return '<tr><td>'+z[0]+'~'+z[1]+'</td><td class="num">'+pct(zc[zi][0],N*6)+'</td><td class="num">'+pct(zc[zi][1],R.length*6)+'</td><td class="num">'+(w/45*100).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>';
-  /* 홀짝, 합계, 연속, 이월, 끝수 */
-  var odd=[0,0,0,0,0,0,0],sumB={},runN=0,carry=[0,0,0,0,0,0,0],endC=[0,0,0,0,0,0,0,0,0,0],lowN=0;
-  rows.forEach(function(r,ri){var ns=r.slice(1,7),f=ltInfo(ns);odd[f.odd]++;var b=Math.floor(f.sum/20)*20;sumB[b]=(sumB[b]||0)+1;if(f.run>=2)runN++;ns.forEach(function(n){endC[n%10]++;});
-    if(ri>0){var pv=rows[ri-1].slice(1,7),c=0;ns.forEach(function(n){if(pv.indexOf(n)>=0)c++;});carry[c]++;}});
-  var mxO=Math.max.apply(null,odd);
-  out+='<h3 style="margin:12px 0 4px">홀수 개수 분포</h3><table><tbody>'+odd.map(function(v,o){return '<tr><td>홀 '+o+' : 짝 '+(6-o)+'</td><td class="num">'+v+'회 ('+pct(v,N)+')</td><td>'+bar(v,mxO)+'</td></tr>';}).join('')+'</tbody></table>';
-  var sk=Object.keys(sumB).map(Number).sort(function(a,b){return a-b;}),mxS=Math.max.apply(null,sk.map(function(k){return sumB[k];}));
-  out+='<h3 style="margin:12px 0 4px">번호 합계 분포 <span class="sub">6개 합</span></h3><table><tbody>'+sk.map(function(k){return '<tr><td>'+k+'~'+(k+19)+'</td><td class="num">'+sumB[k]+'회 ('+pct(sumB[k],N)+')</td><td>'+bar(sumB[k],mxS)+'</td></tr>';}).join('')+'</tbody></table>';
-  var cn=N-1,avgCarry=0;carry.forEach(function(v,c){avgCarry+=v*c;});
-  out+='<h3 style="margin:12px 0 4px">연속번호 · 이월수</h3><p class="note">연속번호(이웃한 두 수)가 들어 있던 회차 <b>'+pct(runN,N)+'</b> · 직전 회차 번호가 다시 나온 평균 개수 <b>'+(avgCarry/cn).toFixed(2)+'개</b> (이월 0개 '+pct(carry[0],cn)+', 1개 '+pct(carry[1],cn)+', 2개 이상 '+pct(cn-carry[0]-carry[1],cn)+')</p>';
-  var mxE=Math.max.apply(null,endC);
-  out+='<h3 style="margin:12px 0 4px">끝수(일의 자리) 분포</h3><table><tbody>'+endC.map(function(v,e){return '<tr><td>끝수 '+e+'</td><td class="num">'+v+'개</td><td>'+bar(v,mxE,'#22a65a')+'</td></tr>';}).join('')+'</tbody></table>';
-  /* 핫/콜드/보너스 */
-  var all=ltStat(rows,0),rec=ltStat(rows,R.length),idx=[];for(i=1;i<=45;i++)idx.push(i);
-  var hot=idx.slice().sort(function(a,b){return rec.f[b]-rec.f[a]||a-b;}).slice(0,8),cold=idx.slice().sort(function(a,b){return all.g[b]-all.g[a]||a-b;}).slice(0,8);
-  var bc=[];for(i=0;i<=45;i++)bc[i]=0;rows.forEach(function(r){if(r[7]>0)bc[r[7]]++;});var bonus=idx.slice().sort(function(a,b){return bc[b]-bc[a]||a-b;}).slice(0,6);
-  out+='<h3 style="margin:12px 0 4px">핫 · 콜드 · 보너스</h3><div class="row" style="gap:16px;flex-wrap:wrap"><div><div class="sub">최근 '+R.length+'회 많이 나온 번호</div>'+hot.map(function(n){return ltBall(n,1)+'<span class="sub">'+rec.f[n]+'</span> ';}).join('')+'</div><div><div class="sub">가장 오래 안 나온 번호</div>'+cold.map(function(n){return ltBall(n,1)+'<span class="sub">'+all.g[n]+'회</span> ';}).join('')+'</div><div><div class="sub">보너스로 많이 나온 번호</div>'+bonus.map(function(n){return ltBall(n,1)+'<span class="sub">'+bc[n]+'</span> ';}).join('')+'</div></div>';
-  /* 동반 출현 쌍 */
-  var pc={};rows.forEach(function(r){for(j=1;j<=6;j++)for(k=j+1;k<=6;k++){var key=r[j]*100+r[k];pc[key]=(pc[key]||0)+1;}});
-  var pairs=Object.keys(pc).map(function(k){return [+k,pc[k]];}).sort(function(a,b){return b[1]-a[1]||a[0]-b[0];}).slice(0,10),expP=N*15/990;
-  out+='<h3 style="margin:12px 0 4px">같이 자주 나온 번호쌍 TOP 10</h3><table><thead><tr><th>번호쌍</th><th>같이 나온 횟수</th></tr></thead><tbody>'+pairs.map(function(p){return '<tr><td>'+ltBall(Math.floor(p[0]/100),1)+ltBall(p[0]%100,1)+'</td><td class="num">'+p[1]+'회</td></tr>';}).join('')+'</tbody></table><p class="note">쌍 하나가 나올 평균 기대 횟수는 약 '+expP.toFixed(1)+'회입니다. 이보다 조금 많은 것은 회차가 많아 생기는 우연의 범위입니다.</p>';
-  return out;}
-function ltRecent(rows,n){var h='<div class="scroll"><table><thead><tr><th>회차</th><th>추첨일</th><th>당첨번호</th><th>보너스</th><th>합</th><th>1등</th></tr></thead><tbody>';
-  rows.slice(-n).reverse().forEach(function(r){var f=ltInfo(r.slice(1,7));h+='<tr><td class="num">'+r[0]+'회</td><td>'+esc(r[8]||'')+'</td><td>'+r.slice(1,7).map(function(x){return ltBall(x,1);}).join('')+'</td><td>'+(r[7]?ltBall(r[7],1):'')+'</td><td class="num">'+f.sum+'</td><td class="num">'+(r[10]?r[10]+'명'+(r[9]?' · '+Math.round(r[9]/1e8*10)/10+'억':''):'')+'</td></tr>';});
-  return h+'</tbody></table></div>';}
 function ltPhi(z){var t=1/(1+0.2316419*Math.abs(z)),d=0.3989423*Math.exp(-z*z/2),p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p;}
 function ltChi(rows){var f=ltStat(rows,0).f,E=rows.length*6/45,x=0,i;for(i=1;i<=45;i++)x+=Math.pow(f[i]-E,2)/E;var df=44,z=(Math.pow(x/df,1/3)-(1-2/(9*df)))/Math.sqrt(2/(9*df));return {x:x,p:1-ltPhi(z),E:E};}
 function ltBall(n,sm){var col=n<=10?'#f5b400':n<=20?'#3b82f6':n<=30?'#ef4444':n<=40?'#6b7280':'#22a65a';
   return '<span style="display:inline-block;min-width:'+(sm?24:34)+'px;height:'+(sm?24:34)+'px;line-height:'+(sm?24:34)+'px;border-radius:50%;background:'+col+';color:#fff;text-align:center;font-weight:700;font-size:'+(sm?12:15)+'px;margin:2px">'+n+'</span>';}
-function ltBest(x){if(!LT.rows)return '';var d=new Date(x.t),ds=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2),best=null,cnt=0,order={'1등':1,'2등':2,'3등':3,'4등':4,'5등':5,'낙첨':9};
-  LT.rows.forEach(function(r){if((r[8]||'')>=ds){cnt++;var k=ltRank(x.nums,r.slice(1,7),r[7]);if(!best||order[k.r]<order[best.r])best={r:k.r,no:r[0]};}});
-  return cnt?(best.r==='낙첨'?'추첨 '+cnt+'회 모두 낙첨':best.no+'회 '+best.r):'아직 추첨 전';}
 function ltRank(nums,win,bonus){var m=0;nums.forEach(function(n){if(win.indexOf(n)>=0)m++;});var b=nums.indexOf(bonus)>=0;
   return {m:m,r:m===6?'1등':m===5&&b?'2등':m===5?'3등':m===4?'4등':m===3?'5등':'낙첨'};}
 function vLotto(){ltInit();var c=LT.cfg,rows=LT.rows,h='';
@@ -1610,10 +1562,6 @@ function vLotto(){ltInit();var c=LT.cfg,rows=LT.rows,h='';
   h+='<div class="card"><h2>로또 6/45 번호 생성기 <span class="sub">역대 당첨번호 통계로 번호마다 뽑힐 확률을 다르게 정해 추첨합니다</span></h2>'
    +'<p class="note">'+(rows?('데이터: <b>'+rows.length+'회차</b> (최근 '+last[0]+'회, '+esc(last[8]||'')+') · '+esc(LT.src)):'아직 당첨번호 데이터가 없습니다.')+(LT.busy?' · 불러오는 중…':'')+' <button type="button" class="ghost" id="ltReload">당첨번호 새로 불러오기</button></p>'
    +(LT.err?'<p class="note err">'+esc(LT.err)+'</p>':'')+'</div>';
-  if(rows){var nx=ltNextDraw(),behind=last[0]<ltExpected();
-    h+='<div class="card"><h2>제 '+last[0]+'회 당첨번호 <span class="sub">'+esc(last[8]||'')+' 추첨</span></h2><div style="margin:6px 0">'+last.slice(1,7).map(function(n){return ltBall(n);}).join('')+' <span style="font-size:18px;margin:0 4px">+</span> '+ltBall(last[7])+'</div>'
-     +'<p class="note">'+(last[10]?'1등 '+last[10]+'명'+(last[9]?', 1인당 약 '+Math.round(last[9]/1e8*100)/100+'억 원':'')+' · ':'')+'다음 추첨: <b>제 '+nx.no+'회 ('+nx.date+' 토요일 20:35)</b> · '+(behind?'<span class="err">최신 회차를 아직 못 받았습니다. 추첨 직후에는 몇 분 늦을 수 있어 자동으로 다시 확인합니다.</span>':'최신 회차까지 반영됨 · 이 탭이 열려 있으면 5분마다 자동 확인')+'</p>'
-     +'<details><summary>최근 20회 당첨번호 보기</summary>'+ltRecent(rows,20)+'</details></div>';}
   var sel=function(k,opts){return '<select data-ltc="'+k+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(c[k])===String(o[0])?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>';};
   var inp=function(k,w,ph){return '<input data-ltc="'+k+'" value="'+esc(c[k])+'" style="width:'+w+'px"'+(ph?' placeholder="'+ph+'"':'')+'>';};
   h+='<div class="card"><h2>생성 조건</h2><div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">'
@@ -1642,7 +1590,6 @@ function vLotto(){ltInit();var c=LT.cfg,rows=LT.rows,h='';
     h+='<div class="card"><h2>번호별 통계와 뽑힐 비중 <span class="sub">현재 설정 기준</span></h2><div class="scroll" style="max-height:380px;overflow:auto"><table><thead><tr><th>번호</th><th>전체 출현</th><th></th><th>최근 '+rec.n+'회</th><th>안 나온 회차</th><th>뽑힐 비중</th></tr></thead><tbody>'
      +(function(){var s='';for(var n=1;n<=45;n++){s+='<tr><td>'+ltBall(n,1)+'</td><td class="num">'+all.f[n]+'</td><td style="width:90px"><div style="height:8px;background:#3b82f6;opacity:.7;width:'+Math.round(all.f[n]/mx*90)+'px"></div></td><td class="num">'+rec.f[n]+'</td><td class="num">'+all.g[n]+'</td><td class="num">'+(w[n]/tot*100).toFixed(2)+'%</td></tr>';}return s;})()
      +'</tbody></table></div><p class="note">균등하면 번호마다 2.22%입니다. 전체 평균 출현은 번호당 약 '+avgF.toFixed(0)+'회입니다.</p></div>';
-    h+='<div class="card"><h2>당첨번호 분석 <span class="sub">전체 '+rows.length+'회차 기준 · 최근 구간은 위 "최근 N회" 설정을 따릅니다</span></h2>'+ltAnalysis(rows,+c.win||100)+'</div>';
     var ch=ltChi(rows);
     h+='<div class="card"><h2>이 통계가 정말 쓸모 있을까? <span class="sub">균등성 검정</span></h2>'
      +'<p class="note">45개 번호의 출현 횟수가 "모든 번호가 똑같이 나온다"는 가정과 얼마나 다른지 카이제곱으로 확인했습니다. 카이제곱 <b>'+ch.x.toFixed(1)+'</b> (자유도 44), 근사 p값 <b>'+ch.p.toFixed(2)+'</b>. '
@@ -1652,8 +1599,8 @@ function vLotto(){ltInit();var c=LT.cfg,rows=LT.rows,h='';
      +'<p class="note"><b>솔직하게</b><br>· 추첨은 매번 독립이라 과거 빈도가 다음 추첨에 영향을 주지 않습니다. 이 생성기가 당첨 확률을 올리지는 못합니다. 1,2,3,4,5,6도 이 표와 똑같은 확률입니다.<br>· 다만 <b>1~31 편중(생일 번호)과 연속번호를 피하면</b> 같은 번호를 고른 사람이 적어, 만약 1등이 되었을 때 당첨금을 나눠 갖는 인원이 줄 가능성은 있습니다. 필터가 하는 일은 그것뿐입니다.<br>· 데이터는 외부 미러(smok95)에서 가져오며 오류가 있을 수 있습니다. 정확한 결과는 동행복권에서 확인하세요.</p></div>';}
   var sv=S.lotto.saved;
   h+='<div class="card"><h2>저장한 번호 <span class="sub">'+(last?'최근 '+last[0]+'회 당첨번호와 대조':'')+'</span></h2>'
-   +(sv.length?'<div class="scroll"><table><thead><tr><th>저장일</th><th>번호</th>'+(last?'<th>최근 회차 결과</th><th>저장 이후 최고</th>':'')+'<th></th></tr></thead><tbody>'
-    +sv.map(function(x,i){var r=last?ltRank(x.nums,last.slice(1,7),last[7]):null;return '<tr><td>'+esc(new Date(x.t).toLocaleDateString('ko-KR'))+'</td><td>'+x.nums.map(function(n){return ltBall(n,1);}).join('')+'</td>'+(r?'<td>'+r.m+'개 일치 · '+r.r+'</td><td>'+ltBest(x)+'</td>':'')+'<td><button type="button" class="ghost" data-ltdel="'+i+'">삭제</button></td></tr>';}).join('')+'</tbody></table></div>'
+   +(sv.length?'<div class="scroll"><table><thead><tr><th>저장일</th><th>번호</th>'+(last?'<th>최근 회차 결과</th>':'')+'<th></th></tr></thead><tbody>'
+    +sv.map(function(x,i){var r=last?ltRank(x.nums,last.slice(1,7),last[7]):null;return '<tr><td>'+esc(new Date(x.t).toLocaleDateString('ko-KR'))+'</td><td>'+x.nums.map(function(n){return ltBall(n,1);}).join('')+'</td>'+(r?'<td>'+r.m+'개 일치 · '+r.r+'</td>':'')+'<td><button type="button" class="ghost" data-ltdel="'+i+'">삭제</button></td></tr>';}).join('')+'</tbody></table></div>'
     :'<p class="sub">저장한 번호가 없습니다</p>')+'</div>';
   return h;}
 function bindLotto(){ltInit();ltLoad(false);var $g=function(i){return document.getElementById(i);};
@@ -2057,34 +2004,12 @@ function openMk(name){
   var old=document.getElementById('mkPanel');if(old&&old.parentNode)old.parentNode.removeChild(old);
   var p=document.createElement('div');p.id='mkPanel';
   p.setAttribute('style','position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:10px');
-    p.innerHTML='<div style="background:var(--surface);color:var(--ink);border-radius:10px;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:14px 16px"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><b style="font-size:18px">'+esc(r.name)+'</b> <span class="sub">'+esc(r.tv)+'</span><div id="mkPx" class="num" style="font-size:28px;font-weight:700;margin-top:4px"></div><div id="mkCh" class="num"></div></div><button type="button" id="mkClose" class="ghost">닫기</button></div><div class="row" id="mkRg" style="gap:6px;margin:10px 0 6px;flex-wrap:wrap"><button type="button" data-rg="1d|5m" class="ghost">1일</button><button type="button" data-rg="1mo|1d" class="ghost">1개월</button><button type="button" data-rg="6mo|1d">6개월</button><button type="button" data-rg="1y|1d" class="ghost">1년</button><button type="button" data-rg="5y|1wk" class="ghost">5년</button></div><div id="mkChart" style="width:100%;min-height:260px"><p class="note">차트 불러오는 중…</p></div><p class="note">차트는 야후 파이낸스 종가 기준이며 지연될 수 있습니다. 위 현재가는 이 장부의 시세 연동 값입니다. <a href="https://www.tradingview.com/chart/?symbol='+encodeURIComponent(r.tv)+'" target="_blank" rel="noopener">TradingView에서 열기</a></p></div>';
+  var url='https://s.tradingview.com/widgetembed/?symbol='+encodeURIComponent(r.tv)+'&interval=D&theme=dark&style=1&locale=kr&timezone=Asia%2FSeoul&hidesidetoolbar=1&withdateranges=1';
+  p.innerHTML='<div style="background:var(--surface);color:var(--ink);border-radius:10px;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:14px 16px"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><b style="font-size:18px">'+esc(r.name)+'</b> <span class="sub">'+esc(r.tv)+'</span><div id="mkPx" class="num" style="font-size:28px;font-weight:700;margin-top:4px"></div><div id="mkCh" class="num"></div></div><button type="button" id="mkClose" class="ghost">닫기</button></div><iframe src="'+url+'" style="width:100%;height:420px;border:0;margin-top:10px" title="차트"></iframe><p class="note">차트는 TradingView 제공이며 지연될 수 있습니다. 위 현재가는 이 장부의 시세 연동 값입니다.</p></div>';
   document.body.appendChild(p);
   var close=function(){if(p.parentNode)p.parentNode.removeChild(p);};
   document.getElementById('mkClose').onclick=close;p.onclick=function(e){if(e.target===p)close();};
-  p.setAttribute('data-key',r.key);p.setAttribute('data-krw',r.krw?'1':'');mkPanelUpd();
-  var rg=document.getElementById('mkRg');if(rg)rg.onclick=function(e){var b=e.target.closest&&e.target.closest('[data-rg]');if(!b)return;[].forEach.call(rg.children,function(x){x.className=x===b?'':'ghost';});var v=b.getAttribute('data-rg').split('|');mkChartLoad(r,v[0],v[1]);};
-  mkChartLoad(r,'6mo','1d');}
-
-async function mkHist(sym,range,interval){
-  var tries=liveUrls(sym,range,interval);
-  for(var i=0;i<tries.length;i++){try{var ac=new AbortController(),tm=setTimeout(function(){ac.abort();},6000);var r=await fetch(tries[i],{cache:'no-store',signal:ac.signal});clearTimeout(tm);if(!r.ok)continue;var j=await r.json();var res=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!res||!res.timestamp)continue;
-    var q=res.indicators.quote[0],ts=res.timestamp,out=[];
-    for(var k=0;k<ts.length;k++){if(q.close[k]>0)out.push({t:ts[k]*1000,c:q.close[k]});}
-    if(out.length>1)return out;}catch(e){}}
-  return null;}
-async function mkChartLoad(r,range,interval){
-  var box=document.getElementById('mkChart');if(!box)return;box.innerHTML='<p class="note">차트 불러오는 중…</p>';
-  var base={'KR200':'^KS200'}[r.key]||r.key,syms=/^\d{6}$/.test(base)?[base+'.KS',base+'.KQ']:[base],pts=null;
-  for(var i=0;i<syms.length&&!pts;i++)pts=await mkHist(syms[i],range,interval);
-  box=document.getElementById('mkChart');if(!box)return;
-  if(!pts){box.innerHTML='<p class="note">이 종목의 차트 데이터를 불러오지 못했습니다. 아래 TradingView 링크로 확인해 주세요.</p>';return;}
-  var W=720,H=260,pl=8,pr=58,pt=10,pb=22,c=pts.map(function(x){return x.c;}),mn=Math.min.apply(null,c),mx=Math.max.apply(null,c),rg=(mx-mn)||1;
-  var X=function(i){return pl+i/(pts.length-1)*(W-pl-pr);},Y=function(v){return pt+(1-(v-mn)/rg)*(H-pt-pb);};
-  var up=c[c.length-1]>=c[0],col=up?'var(--pos)':'var(--neg)',line=pts.map(function(x,i){return X(i).toFixed(1)+','+Y(x.c).toFixed(1);}).join(' ');
-  var f=function(v){return v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(2);};
-  var d0=new Date(pts[0].t),d1=new Date(pts[pts.length-1].t),fd=function(d){return range==='1d'?d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}):(d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate());};
-  var g='';for(var k=0;k<=3;k++){var v=mn+rg*k/3,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="currentColor" opacity=".12"/><text x="'+(W-pr+4)+'" y="'+(y+4)+'" font-size="11" fill="currentColor" opacity=".7">'+f(v)+'</text>';}
-  box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block"><polygon points="'+pl+','+(H-pb)+' '+line+' '+(W-pr)+','+(H-pb)+'" fill="'+col+'" opacity=".10"/>'+g+'<polyline fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round" points="'+line+'"/><text x="'+pl+'" y="'+(H-6)+'" font-size="11" fill="currentColor" opacity=".7">'+fd(d0)+'</text><text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="11" text-anchor="end" fill="currentColor" opacity=".7">'+fd(d1)+'</text></svg><div class="sub" style="margin-top:4px">기간 최고 '+f(mx)+' · 최저 '+f(mn)+' · 기간 수익률 '+(((c[c.length-1]/c[0]-1)*100).toFixed(2))+'%</div>';}
+  p.setAttribute('data-key',r.key);p.setAttribute('data-krw',r.krw?'1':'');mkPanelUpd();}
 function mkPanelUpd(){var p=document.getElementById('mkPanel');if(!p||!p.getAttribute)return;var d=MKT[p.getAttribute('data-key')],a=document.getElementById('mkPx'),b=document.getElementById('mkCh');if(!a||!b)return;
   if(!d){a.textContent='시세 연결 대기';b.textContent='';return;}
   var krw=p.getAttribute('data-krw'),ch=d.prev>0?d.p/d.prev-1:null;
@@ -2518,6 +2443,8 @@ function bindMan(){
 function route(){var h=location.hash.replace('#','');if(PAGE==='orders'){tab='oh';if(S)render();return;}if(PAGE==='video'){tab='vid';if(S)render();return;}if(h==='oh'){location.replace('orders.html');return;}tab=TABS.some(function(x){return x[0]===h;})?h:'dash';if(S)render();}
 window.addEventListener('hashchange',route);
 S=seed();route();render();load();
+;try{if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&location.hostname!=='')navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
+
 setTimeout(function(){liveRefresh();liveLoop();newsLoop();},1800);
 })();
 </script></body></html>
